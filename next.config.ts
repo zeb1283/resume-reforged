@@ -1,8 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // better-sqlite3 is a native addon; it must be required at runtime, not bundled.
-  serverExternalPackages: ["better-sqlite3"],
+  // Native addons; they must be required at runtime, not bundled.
+  serverExternalPackages: [
+    "better-sqlite3",
+    "@myriaddreamin/typst-ts-node-compiler",
+  ],
 };
 
 export default nextConfig;

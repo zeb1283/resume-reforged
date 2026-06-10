@@ -1,0 +1,69 @@
+# Sample source material fixture (fictional person). Source bullets carry
+# stable `id`s that tailored resumes reference via `sourceId`.
+basics:
+  name: Avery Chen
+  label: Platform Engineer
+  email: avery.chen@example.com
+  phone: "+1 (555) 010-7788"
+  location: Austin, TX
+  links:
+    - label: GitHub
+      url: https://github.com/averychen
+
+education:
+  - school: University of Texas at Austin
+    degree: B.S. Computer Science
+    start: "2011"
+    end: "2015"
+    bullets:
+      - id: ed-ta
+        text: TA for the operating systems course, four semesters
+
+work:
+  - org: Northwind Cloud
+    role: Senior Platform Engineer
+    location: Austin, TX
+    start: 2022-03
+    bullets:
+      - id: nw-k8s-migration
+        text: Led migration of 40+ services to Kubernetes, cutting median deploy time from 45 to 6 minutes
+        skills: [Kubernetes, CI/CD]
+      - id: nw-idp-backstage
+        text: Built an internal developer platform on Backstage adopted by 9 product teams
+        skills: [Backstage, TypeScript]
+      - id: nw-cost-cuts
+        text: Cut cloud spend 28% via right-sizing and spot instances
+        skills: [AWS, FinOps]
+  - org: Fabrikam Systems
+    role: Site Reliability Engineer
+    start: 2019-06
+    end: 2022-02
+    bullets:
+      - id: fb-slo-dashboards
+        text: Designed SLO dashboards and on-call rotation, reducing page volume 60%
+        skills: [Prometheus, Grafana]
+      - id: fb-terraform-modules
+        text: Wrote Terraform modules used by 12 teams for standardized VPCs
+        skills: [Terraform, AWS]
+
+projects:
+  - name: kubelint
+    url: https://github.com/averychen/kubelint
+    description: Static analyzer for Kubernetes manifests
+    bullets:
+      - id: pj-kubelint
+        text: Open-source linter with 1.4k GitHub stars
+        skills: [Go, Kubernetes]
+
+skills:
+  - name: Languages
+    keywords: [Go, TypeScript, Python, Bash]
+  - name: Infrastructure
+    keywords: [Kubernetes, Terraform, AWS, Docker]
+
+extras:
+  - title: Speaker, KubeCon NA 2024
+    date: "2024"
+    bullets:
+      - id: ex-kubecon-talk
+        text: Talk on manifest static analysis, ~400 attendees

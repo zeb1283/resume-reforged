@@ -9,8 +9,11 @@ export default function Home() {
         Resume as code. The dashboard arrives in a later milestone — for now,
         configure your API key in settings.
       </p>
-      <div>
+      <div className="flex gap-2">
         <Button render={<Link href="/settings" />}>Settings</Button>
+        <Button variant="outline" render={<Link href="/preview" />}>
+          PDF preview
+        </Button>
       </div>
     </main>
   );

@@ -69,7 +69,9 @@ pnpm dev
 ```
 
 Open <http://localhost:3000>. On first run the app creates its data directory, then visit
-**/settings** to add your API key.
+**/settings** to add your API key. Visit **/preview** to see the bundled sample resumes
+rendered to PDF (with the one-page overflow warning demonstrated by the oversized sample)
+and download the result.
 
 Other commands:
 
@@ -122,6 +124,7 @@ and are never sent to the browser (the Settings page shows only a masked form).
 
 ## Status
 
-Early development. Scaffolding (app, database, storage layer, settings/API key management)
-is complete; the YAML→PDF pipeline, editors, and LLM tailoring are in progress. v1 runs
-locally; PDF is the only output format.
+Early development. Scaffolding (app, database, storage layer, settings/API key management),
+the YAML schemas, and the Typst rendering pipeline (resume template, `/api/render`, PDF
+preview page with one-page enforcement) are complete; the editors and LLM tailoring are in
+progress. v1 runs locally; PDF is the only output format.

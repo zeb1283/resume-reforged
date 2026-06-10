@@ -1,0 +1,79 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+import { parseResume, type Resume } from "@/lib/schema/resume";
+import { renderResume } from "./resume";
+
+function fixture(name: string): Resume {
+  const text = readFileSync(
+    new URL(`../schema/fixtures/${name}`, import.meta.url),
+    "utf8",
+  );
+  const parsed = parseResume(text);
+  if (!parsed.ok) throw new Error(`fixture ${name} is invalid`);
+  return parsed.data;
+}
+
+const minimalResume = parseResume("basics:\n  name: Avery Chen\n");
+
+describe("renderResume", () => {
+  it("renders the sample fixture to a clean one-page PDF", () => {
+    const { pdf, pageCount, exceedsOnePage, warnings } = renderResume(
+      fixture("resume.sample.yaml"),
+    );
+    expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(pageCount).toBe(1);
+    expect(exceedsOnePage).toBe(false);
+    expect(warnings).toEqual([]);
+  });
+
+  it("flags the oversized fixture as exceeding one page", () => {
+    const { pageCount, exceedsOnePage } = renderResume(
+      fixture("resume.oversized.yaml"),
+    );
+    expect(pageCount).toBeGreaterThan(1);
+    expect(exceedsOnePage).toBe(true);
+  });
+
+  it("renders a minimal resume (basics only)", () => {
+    if (!minimalResume.ok) throw new Error("minimal resume invalid");
+    const { pdf, pageCount } = renderResume(minimalResume.data);
+    expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(pageCount).toBe(1);
+  });
+
+  it("treats Typst markup in user text as literal data, not code", () => {
+    const hostile = `#panic("boom") *bold* @ref <label> \`raw\` $x^2$ ]#let x = 1[`;
+    const resume: Resume = {
+      basics: {
+        name: hostile,
+        label: hostile,
+        location: hostile,
+        links: [],
+      },
+      education: [],
+      work: [
+        {
+          org: hostile,
+          role: hostile,
+          start: "2020-01",
+          bullets: [{ text: hostile, sourceId: "x-1" }],
+        },
+      ],
+      projects: [
+        {
+          name: hostile,
+          description: hostile,
+          bullets: [{ text: hostile }],
+        },
+      ],
+      skills: [{ name: hostile, keywords: [hostile] }],
+      extras: [{ title: hostile, date: hostile, bullets: [] }],
+    };
+    // If any field were spliced into Typst source, #panic or the stray
+    // bracket would abort compilation. Injection-as-data must succeed.
+    const { pdf, warnings } = renderResume(resume);
+    expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(warnings).toEqual([]);
+  });
+});
