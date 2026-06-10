@@ -69,7 +69,11 @@ pnpm dev
 ```
 
 Open <http://localhost:3000>. On first run the app creates its data directory, then visit
-**/settings** to add your API key. Visit **/preview** to see the bundled sample resumes
+**/settings** to add your API key. Visit **/source** to edit your source material in a YAML
+editor with live validation — syntax errors and schema violations are flagged inline as you
+type, and invalid documents can't be saved. Every save records a revision; the history
+panel lets you view any snapshot and restore it (a restore is itself a new revision, so
+history is never lost). Visit **/preview** to see the bundled sample resumes
 rendered to PDF (with the one-page overflow warning demonstrated by the oversized sample)
 and download the result.
 
@@ -125,6 +129,7 @@ and are never sent to the browser (the Settings page shows only a masked form).
 ## Status
 
 Early development. Scaffolding (app, database, storage layer, settings/API key management),
-the YAML schemas, and the Typst rendering pipeline (resume template, `/api/render`, PDF
-preview page with one-page enforcement) are complete; the editors and LLM tailoring are in
-progress. v1 runs locally; PDF is the only output format.
+the YAML schemas, the Typst rendering pipeline (resume template, `/api/render`, PDF preview
+page with one-page enforcement), and the source-material editor (live inline validation,
+saving with full revision history, view/restore) are complete; role groups and LLM
+tailoring are in progress. v1 runs locally; PDF is the only output format.

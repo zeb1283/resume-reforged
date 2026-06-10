@@ -20,3 +20,7 @@ export function dbPath(dir: string): string {
 export function groupsDir(dir: string): string {
   return path.join(dir, "groups");
 }
+
+export function sourcePath(dir: string): string {
+  return path.join(dir, "source.yaml");
+}

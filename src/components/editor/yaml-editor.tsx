@@ -1,0 +1,76 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { yaml } from "@codemirror/lang-yaml";
+import { linter, lintGutter } from "@codemirror/lint";
+import { EditorView } from "@codemirror/view";
+import { basicSetup } from "codemirror";
+import type { z } from "zod";
+import { parseYaml, type YamlIssue } from "@/lib/schema/yaml";
+import { issuesToDiagnostics } from "./diagnostics";
+
+export interface YamlEditorProps {
+  /** Document text at mount; later prop changes are ignored (the view owns the doc). */
+  initialValue: string;
+  /** Zod schema the document is validated against while typing. */
+  schema: z.ZodType;
+  onChange?: (text: string) => void;
+  /** Fires after each lint pass with the current issues (empty = valid). */
+  onValidate?: (issues: YamlIssue[]) => void;
+}
+
+const LINT_DELAY_MS = 300;
+
+export function YamlEditor({
+  initialValue,
+  schema,
+  onChange,
+  onValidate,
+}: YamlEditorProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  // Latest props live in a ref so the EditorView is created exactly once.
+  const propsRef = useRef({ schema, onChange, onValidate });
+  useEffect(() => {
+    propsRef.current = { schema, onChange, onValidate };
+  });
+
+  useEffect(() => {
+    const view = new EditorView({
+      doc: initialValue,
+      parent: containerRef.current!,
+      extensions: [
+        basicSetup,
+        yaml(),
+        lintGutter(),
+        linter(
+          (view) => {
+            const text = view.state.doc.toString();
+            const result = parseYaml(text, propsRef.current.schema);
+            const issues = result.ok ? [] : result.issues;
+            propsRef.current.onValidate?.(issues);
+            return issuesToDiagnostics(issues, text.length);
+          },
+          { delay: LINT_DELAY_MS },
+        ),
+        EditorView.updateListener.of((update) => {
+          if (update.docChanged) {
+            propsRef.current.onChange?.(update.state.doc.toString());
+          }
+        }),
+        EditorView.theme({
+          "&": { height: "100%", fontSize: "13px" },
+          ".cm-scroller": { overflow: "auto" },
+        }),
+      ],
+    });
+    return () => view.destroy();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      className="h-full min-h-0 overflow-hidden rounded-md border bg-white text-left dark:bg-zinc-950"
+    />
+  );
+}

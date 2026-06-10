@@ -10,7 +10,10 @@ export default function Home() {
         configure your API key in settings.
       </p>
       <div className="flex gap-2">
-        <Button render={<Link href="/settings" />}>Settings</Button>
+        <Button render={<Link href="/source" />}>Source material</Button>
+        <Button variant="outline" render={<Link href="/settings" />}>
+          Settings
+        </Button>
         <Button variant="outline" render={<Link href="/preview" />}>
           PDF preview
         </Button>

@@ -1,0 +1,33 @@
+/**
+ * Returned by getSourceYaml() when source.yaml doesn't exist yet, so the
+ * editor opens with a valid, commented skeleton instead of a blank page.
+ * Not written to disk until the first save (M2b).
+ */
+export const STARTER_SOURCE_YAML = `# Source material: everything you have ever done.
+# Tailored resumes only ever select from here, so keep it exhaustive.
+# Sections: basics, education, work, projects, skills, extras.
+# Every bullet needs a unique lowercase-slug id — tailored resumes
+# reference it as provenance.
+
+basics:
+  name: Your Name
+  label: Your Title
+  email: you@example.com
+  location: City, ST
+  links:
+    - label: GitHub
+      url: https://github.com/you
+
+work:
+  - org: Example Corp
+    role: Software Engineer
+    start: 2023-01 # free-form strings; quote bare years ("2023")
+    bullets:
+      - id: example-corp-first-win
+        text: Describe one concrete accomplishment with a measurable result.
+        skills: [typescript]
+
+skills:
+  - name: Languages
+    keywords: [TypeScript]
+`;
