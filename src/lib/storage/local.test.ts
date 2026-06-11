@@ -162,6 +162,244 @@ describe("saveSourceYaml + revisions", () => {
   });
 });
 
+const VALID_RESUME = "basics:\n  name: Jane Doe\n";
+const VALID_RESUME_V2 =
+  "meta:\n  role: Platform Engineer\nbasics:\n  name: Jane Doe\n";
+
+describe("groups", () => {
+  it("creates a group with a generated slug and its directory", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+
+    expect(group.slug).toBe("platform-engineer");
+    expect(group.name).toBe("Platform Engineer");
+    const stat = await fs.stat(path.join(dir, "groups", "platform-engineer"));
+    expect(stat.isDirectory()).toBe(true);
+  });
+
+  it("dedupes slugs across groups", async () => {
+    const storage = await LocalStorage.open(dir);
+    await storage.createGroup("Platform Engineer");
+    const second = await storage.createGroup("Platform engineer!");
+    expect(second.slug).toBe("platform-engineer-2");
+  });
+
+  it("rejects names without letters or numbers", async () => {
+    const storage = await LocalStorage.open(dir);
+    await expect(storage.createGroup("  ???  ")).rejects.toThrow(
+      /letters or numbers/,
+    );
+  });
+
+  it("lists groups by name and looks up by slug", async () => {
+    const storage = await LocalStorage.open(dir);
+    await storage.createGroup("Platform Engineer");
+    await storage.createGroup("Backend Engineer");
+
+    const list = await storage.listGroups();
+    expect(list.map((g) => g.slug)).toEqual([
+      "backend-engineer",
+      "platform-engineer",
+    ]);
+    await expect(storage.getGroup("backend-engineer")).resolves.toMatchObject({
+      name: "Backend Engineer",
+    });
+    await expect(storage.getGroup("nope")).resolves.toBeNull();
+  });
+});
+
+describe("applications", () => {
+  it("creates the documented dir layout: groups/<group>/<app>/job.md", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "# SRE at Acme\n\nDo reliability things.\n",
+    });
+
+    expect(app.slug).toBe("acme-corp-sre");
+    expect(app.groupSlug).toBe("platform-engineer");
+    expect(app.status).toBe("draft");
+
+    // Exact tree: the group dir contains only the app dir (no base yet),
+    // and the app dir contains only job.md (no base => no branched resume).
+    const groupEntries = await fs.readdir(
+      path.join(dir, "groups", "platform-engineer"),
+    );
+    expect(groupEntries.sort()).toEqual(["acme-corp-sre"]);
+    const appEntries = await fs.readdir(
+      path.join(dir, "groups", "platform-engineer", "acme-corp-sre"),
+    );
+    expect(appEntries.sort()).toEqual(["job.md"]);
+    await expect(
+      storage.getJobDescription(group.slug, app.slug),
+    ).resolves.toBe("# SRE at Acme\n\nDo reliability things.\n");
+  });
+
+  it("dedupes application slugs within a group", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const input = {
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    };
+    await storage.createApplication(input);
+    const second = await storage.createApplication(input);
+    expect(second.slug).toBe("acme-corp-sre-2");
+  });
+
+  it("throws on an unknown group", async () => {
+    const storage = await LocalStorage.open(dir);
+    await expect(
+      storage.createApplication({
+        groupSlug: "nope",
+        company: "Acme",
+        title: "SRE",
+        jobDescription: "jd",
+      }),
+    ).rejects.toThrow(/Group not found/);
+    await expect(storage.listApplications("nope")).rejects.toThrow(
+      /Group not found/,
+    );
+  });
+
+  it("lists a group's applications newest first and looks up by slug", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    await tick();
+    await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Globex",
+      title: "Platform Engineer",
+      jobDescription: "jd",
+    });
+
+    const list = await storage.listApplications(group.slug);
+    expect(list.map((a) => a.slug)).toEqual([
+      "globex-platform-engineer",
+      "acme-sre",
+    ]);
+    await expect(
+      storage.getApplication(group.slug, "acme-sre"),
+    ).resolves.toMatchObject({ company: "Acme" });
+    await expect(
+      storage.getApplication(group.slug, "nope"),
+    ).resolves.toBeNull();
+  });
+});
+
+describe("base resume + branching", () => {
+  it("getBaseYaml is null until saved; save validates and records a revision", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await expect(storage.getBaseYaml(group.slug)).resolves.toBeNull();
+
+    const bad = await storage.saveBaseYaml(group.slug, "basics: {}\n");
+    expect(bad.ok).toBe(false);
+    await expect(storage.getBaseYaml(group.slug)).resolves.toBeNull();
+
+    const good = await storage.saveBaseYaml(group.slug, VALID_RESUME, "base v1");
+    expect(good.ok).toBe(true);
+    await expect(storage.getBaseYaml(group.slug)).resolves.toBe(VALID_RESUME);
+    const list = await storage.listRevisions("base", group.slug);
+    expect(list).toHaveLength(1);
+    expect(list[0].message).toBe("base v1");
+  });
+
+  it("branches the group base as the application's starting resume.yaml", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await storage.saveBaseYaml(group.slug, VALID_RESUME);
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+
+    await expect(storage.getResumeYaml(group.slug, app.slug)).resolves.toBe(
+      VALID_RESUME,
+    );
+    const list = await storage.listRevisions(
+      "resume",
+      `${group.slug}/${app.slug}`,
+    );
+    expect(list).toHaveLength(1);
+    expect(list[0].message).toBe("Branched from group base");
+  });
+
+  it("does not branch when the group has no base yet", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+
+    await expect(
+      storage.getResumeYaml(group.slug, app.slug),
+    ).resolves.toBeNull();
+    await expect(
+      storage.listRevisions("resume", `${group.slug}/${app.slug}`),
+    ).resolves.toEqual([]);
+  });
+});
+
+describe("saveResumeYaml", () => {
+  it("validates, writes, and records revisions per application", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+
+    const bad = await storage.saveResumeYaml(group.slug, app.slug, "nope: 1\n");
+    expect(bad.ok).toBe(false);
+    await expect(
+      storage.getResumeYaml(group.slug, app.slug),
+    ).resolves.toBeNull();
+
+    const good = await storage.saveResumeYaml(
+      group.slug,
+      app.slug,
+      VALID_RESUME_V2,
+      "tailored",
+    );
+    expect(good.ok).toBe(true);
+    await expect(storage.getResumeYaml(group.slug, app.slug)).resolves.toBe(
+      VALID_RESUME_V2,
+    );
+    const list = await storage.listRevisions(
+      "resume",
+      `${group.slug}/${app.slug}`,
+    );
+    expect(list.map((r) => r.message)).toEqual(["tailored"]);
+  });
+
+  it("throws on an unknown application", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await expect(
+      storage.saveResumeYaml(group.slug, "nope", VALID_RESUME),
+    ).rejects.toThrow(/Application not found/);
+  });
+});
+
 describe("getSourceYaml", () => {
   it("returns the starter template when source.yaml doesn't exist", async () => {
     const storage = await LocalStorage.open(dir);

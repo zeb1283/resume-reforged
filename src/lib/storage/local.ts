@@ -1,22 +1,40 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { openDb, type Db } from "@/lib/db/client";
+import { applications, groups } from "@/lib/db/schema";
 import { revisions } from "@/lib/db/schema";
+import { parseResume } from "@/lib/schema/resume";
 import {
   DEFAULT_SETTINGS,
   settingsSchema,
   type Settings,
 } from "@/lib/schema/settings";
 import { parseSourceMaterial } from "@/lib/schema/source";
-import { configPath, dbPath, groupsDir, sourcePath } from "./paths";
+import {
+  applicationDir,
+  baseYamlPath,
+  configPath,
+  dbPath,
+  groupDir,
+  groupsDir,
+  jobPath,
+  resumeYamlPath,
+  sourcePath,
+} from "./paths";
+import { slugify, uniqueSlug } from "./slug";
 import { STARTER_SOURCE_YAML } from "./starter";
 import {
+  baseDocumentRef,
+  resumeDocumentRef,
   SOURCE_DOCUMENT_REF,
+  type ApplicationMeta,
+  type CreateApplicationInput,
   type DocumentKind,
+  type GroupMeta,
   type RevisionMeta,
   type RevisionWithSnapshot,
-  type SaveSourceResult,
+  type SaveYamlResult,
   type SettingsUpdate,
   type Storage,
 } from "./types";
@@ -70,18 +88,14 @@ export class LocalStorage implements Storage {
   }
 
   async getSourceYaml(): Promise<string> {
-    try {
-      return await fs.readFile(sourcePath(this.dir), "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      return STARTER_SOURCE_YAML;
-    }
+    const text = await this.readOptional(sourcePath(this.dir));
+    return text ?? STARTER_SOURCE_YAML;
   }
 
   async saveSourceYaml(
     text: string,
     message: string | null = null,
-  ): Promise<SaveSourceResult> {
+  ): Promise<SaveYamlResult> {
     const parsed = parseSourceMaterial(text);
     if (!parsed.ok) {
       return { ok: false, issues: parsed.issues };
@@ -123,6 +137,209 @@ export class LocalStorage implements Storage {
       .where(eq(revisions.id, id))
       .get();
     return row ?? null;
+  }
+
+  async createGroup(name: string): Promise<GroupMeta> {
+    const trimmed = name.trim();
+    const base = slugify(trimmed);
+    if (base === "") {
+      throw new Error("Group name must contain letters or numbers");
+    }
+    const taken = new Set(
+      this.db
+        .select({ slug: groups.slug })
+        .from(groups)
+        .all()
+        .map((row) => row.slug),
+    );
+    const row = {
+      id: crypto.randomUUID(),
+      slug: uniqueSlug(base, taken),
+      name: trimmed,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    await fs.mkdir(groupDir(this.dir, row.slug), { recursive: true });
+    this.db.insert(groups).values(row).run();
+    return row;
+  }
+
+  async listGroups(): Promise<GroupMeta[]> {
+    return this.db.select().from(groups).orderBy(asc(groups.name)).all();
+  }
+
+  async getGroup(slug: string): Promise<GroupMeta | null> {
+    const row = this.db
+      .select()
+      .from(groups)
+      .where(eq(groups.slug, slug))
+      .get();
+    return row ?? null;
+  }
+
+  async createApplication(
+    input: CreateApplicationInput,
+  ): Promise<ApplicationMeta> {
+    const group = await this.requireGroup(input.groupSlug);
+    const company = input.company.trim();
+    const title = input.title.trim();
+    const base = slugify(`${company} ${title}`);
+    if (base === "") {
+      throw new Error("Company and title must contain letters or numbers");
+    }
+    const taken = new Set(
+      this.db
+        .select({ slug: applications.slug })
+        .from(applications)
+        .where(eq(applications.groupId, group.id))
+        .all()
+        .map((row) => row.slug),
+    );
+    const row = {
+      id: crypto.randomUUID(),
+      groupId: group.id,
+      slug: uniqueSlug(base, taken),
+      company,
+      title,
+      status: "draft",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    await fs.mkdir(applicationDir(this.dir, group.slug, row.slug), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      jobPath(this.dir, group.slug, row.slug),
+      input.jobDescription,
+    );
+    this.db.insert(applications).values(row).run();
+
+    // Branch: the group's base resume is the application's starting point.
+    const baseYaml = await this.getBaseYaml(group.slug);
+    if (baseYaml !== null) {
+      await fs.writeFile(
+        resumeYamlPath(this.dir, group.slug, row.slug),
+        baseYaml,
+      );
+      await this.recordRevision(
+        "resume",
+        resumeDocumentRef(group.slug, row.slug),
+        baseYaml,
+        "Branched from group base",
+      );
+    }
+    return { ...row, groupSlug: group.slug };
+  }
+
+  async listApplications(groupSlug: string): Promise<ApplicationMeta[]> {
+    const group = await this.requireGroup(groupSlug);
+    return this.db
+      .select()
+      .from(applications)
+      .where(eq(applications.groupId, group.id))
+      .orderBy(desc(applications.createdAt))
+      .all()
+      .map((row) => ({ ...row, groupSlug: group.slug }));
+  }
+
+  async getApplication(
+    groupSlug: string,
+    appSlug: string,
+  ): Promise<ApplicationMeta | null> {
+    const group = await this.getGroup(groupSlug);
+    if (!group) return null;
+    const row = this.db
+      .select()
+      .from(applications)
+      .where(
+        and(
+          eq(applications.groupId, group.id),
+          eq(applications.slug, appSlug),
+        ),
+      )
+      .get();
+    return row ? { ...row, groupSlug: group.slug } : null;
+  }
+
+  async getJobDescription(groupSlug: string, appSlug: string): Promise<string> {
+    return fs.readFile(jobPath(this.dir, groupSlug, appSlug), "utf8");
+  }
+
+  async getBaseYaml(groupSlug: string): Promise<string | null> {
+    return this.readOptional(baseYamlPath(this.dir, groupSlug));
+  }
+
+  async saveBaseYaml(
+    groupSlug: string,
+    text: string,
+    message: string | null = null,
+  ): Promise<SaveYamlResult> {
+    const group = await this.requireGroup(groupSlug);
+    return this.saveResumeDocument(
+      baseYamlPath(this.dir, group.slug),
+      "base",
+      baseDocumentRef(group.slug),
+      text,
+      message,
+    );
+  }
+
+  async getResumeYaml(
+    groupSlug: string,
+    appSlug: string,
+  ): Promise<string | null> {
+    return this.readOptional(resumeYamlPath(this.dir, groupSlug, appSlug));
+  }
+
+  async saveResumeYaml(
+    groupSlug: string,
+    appSlug: string,
+    text: string,
+    message: string | null = null,
+  ): Promise<SaveYamlResult> {
+    const application = await this.getApplication(groupSlug, appSlug);
+    if (!application) {
+      throw new Error(`Application not found: ${groupSlug}/${appSlug}`);
+    }
+    return this.saveResumeDocument(
+      resumeYamlPath(this.dir, groupSlug, appSlug),
+      "resume",
+      resumeDocumentRef(groupSlug, appSlug),
+      text,
+      message,
+    );
+  }
+
+  /** Shared save path for base.yaml and resume.yaml (both resume-schema docs). */
+  private async saveResumeDocument(
+    file: string,
+    kind: DocumentKind,
+    ref: string,
+    text: string,
+    message: string | null,
+  ): Promise<SaveYamlResult> {
+    const parsed = parseResume(text);
+    if (!parsed.ok) {
+      return { ok: false, issues: parsed.issues };
+    }
+    await fs.writeFile(file, text);
+    const revision = await this.recordRevision(kind, ref, text, message);
+    return { ok: true, revision };
+  }
+
+  private async requireGroup(slug: string): Promise<GroupMeta> {
+    const group = await this.getGroup(slug);
+    if (!group) throw new Error(`Group not found: ${slug}`);
+    return group;
+  }
+
+  private async readOptional(file: string): Promise<string | null> {
+    try {
+      return await fs.readFile(file, "utf8");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      return null;
+    }
   }
 
   /** Insert a full-snapshot revision row; called on every successful save. */

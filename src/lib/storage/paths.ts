@@ -24,3 +24,31 @@ export function groupsDir(dir: string): string {
 export function sourcePath(dir: string): string {
   return path.join(dir, "source.yaml");
 }
+
+export function groupDir(dir: string, groupSlug: string): string {
+  return path.join(groupsDir(dir), groupSlug);
+}
+
+export function baseYamlPath(dir: string, groupSlug: string): string {
+  return path.join(groupDir(dir, groupSlug), "base.yaml");
+}
+
+export function applicationDir(
+  dir: string,
+  groupSlug: string,
+  appSlug: string,
+): string {
+  return path.join(groupDir(dir, groupSlug), appSlug);
+}
+
+export function jobPath(dir: string, groupSlug: string, appSlug: string): string {
+  return path.join(applicationDir(dir, groupSlug, appSlug), "job.md");
+}
+
+export function resumeYamlPath(
+  dir: string,
+  groupSlug: string,
+  appSlug: string,
+): string {
+  return path.join(applicationDir(dir, groupSlug, appSlug), "resume.yaml");
+}

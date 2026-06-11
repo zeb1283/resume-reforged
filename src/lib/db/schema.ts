@@ -1,4 +1,9 @@
-import { integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import {
+  integer,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 
 // Schema discipline: keep every column type portable to Postgres
 // (text / integer / epoch-ms timestamps only — no SQLite-specific types).
@@ -19,17 +24,21 @@ export const groups = sqliteTable("groups", {
   ...timestamps,
 });
 
-export const applications = sqliteTable("applications", {
-  id: text("id").primaryKey(),
-  groupId: text("group_id")
-    .notNull()
-    .references(() => groups.id),
-  slug: text("slug").notNull(),
-  company: text("company").notNull(),
-  title: text("title").notNull(),
-  status: text("status").notNull().default("draft"),
-  ...timestamps,
-});
+export const applications = sqliteTable(
+  "applications",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => groups.id),
+    slug: text("slug").notNull(),
+    company: text("company").notNull(),
+    title: text("title").notNull(),
+    status: text("status").notNull().default("draft"),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex("applications_group_slug_idx").on(table.groupId, table.slug)],
+);
 
 export const revisions = sqliteTable("revisions", {
   id: text("id").primaryKey(),

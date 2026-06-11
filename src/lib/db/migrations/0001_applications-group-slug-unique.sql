@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX `applications_group_slug_idx` ON `applications` (`group_id`,`slug`);

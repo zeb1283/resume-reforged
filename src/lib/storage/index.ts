@@ -2,12 +2,19 @@ import { LocalStorage } from "./local";
 import { dataDir } from "./paths";
 import type { Storage } from "./types";
 
-export { SOURCE_DOCUMENT_REF } from "./types";
+export {
+  baseDocumentRef,
+  resumeDocumentRef,
+  SOURCE_DOCUMENT_REF,
+} from "./types";
 export type {
+  ApplicationMeta,
+  CreateApplicationInput,
   DocumentKind,
+  GroupMeta,
   RevisionMeta,
   RevisionWithSnapshot,
-  SaveSourceResult,
+  SaveYamlResult,
   SettingsUpdate,
   Storage,
 } from "./types";

@@ -1,12 +1,12 @@
 "use server";
 
-import { getStorage, type SaveSourceResult } from "@/lib/storage";
+import { getStorage, type SaveYamlResult } from "@/lib/storage";
 
 export type RestoreResult =
   | { ok: true; text: string }
   | { ok: false; error: string };
 
-export async function saveSource(text: string): Promise<SaveSourceResult> {
+export async function saveSource(text: string): Promise<SaveYamlResult> {
   const storage = await getStorage();
   return storage.saveSourceYaml(text);
 }

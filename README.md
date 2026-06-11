@@ -77,6 +77,14 @@ history is never lost). Visit **/preview** to see the bundled sample resumes
 rendered to PDF (with the one-page overflow warning demonstrated by the oversized sample)
 and download the result.
 
+The home page is the **dashboard**: it lists your role groups and the applications inside
+each, and is where you create groups and applications. **New application** asks for the
+company, job title, and pasted job description, then either starts a new role group or
+branches from an existing group — if the group already has a base resume, the new
+application starts from a copy of it. Each group page shows its applications and base
+resume; each application page shows the stored job description and the current tailored
+resume (LLM tailoring itself arrives in a later milestone).
+
 Other commands:
 
 ```sh
@@ -130,6 +138,7 @@ and are never sent to the browser (the Settings page shows only a masked form).
 
 Early development. Scaffolding (app, database, storage layer, settings/API key management),
 the YAML schemas, the Typst rendering pipeline (resume template, `/api/render`, PDF preview
-page with one-page enforcement), and the source-material editor (live inline validation,
-saving with full revision history, view/restore) are complete; role groups and LLM
-tailoring are in progress. v1 runs locally; PDF is the only output format.
+page with one-page enforcement), the source-material editor (live inline validation, saving
+with full revision history, view/restore), and role groups & applications (dashboard,
+create/branch flow, group and application pages) are complete; LLM tailoring is next. v1
+runs locally; PDF is the only output format.
