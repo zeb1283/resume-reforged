@@ -1,9 +1,15 @@
-import type { ProviderId, Settings } from "@/lib/schema/settings";
+import type {
+  DefaultModel,
+  ProviderId,
+  Settings,
+} from "@/lib/schema/settings";
 import type { YamlIssue } from "@/lib/schema/yaml";
 
 export interface SettingsUpdate {
   /** Set a provider key to a string to store it, or null to remove it. */
   apiKeys?: Partial<Record<ProviderId, string | null>>;
+  /** Set the remembered default provider/model, or null to clear it. */
+  defaultModel?: DefaultModel | null;
 }
 
 export type DocumentKind = "source" | "base" | "resume";
@@ -55,6 +61,13 @@ export interface ApplicationMeta {
   status: string;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface FinalPdfMeta {
+  /** Plain file name within the application's final/ dir, e.g. "ab12cd34-2026-06-11.pdf". */
+  fileName: string;
+  createdAt: Date;
+  size: number;
 }
 
 export interface CreateApplicationInput {
@@ -126,4 +139,29 @@ export interface Storage {
     text: string,
     message?: string | null,
   ): Promise<SaveYamlResult>;
+
+  /**
+   * Write a finalized PDF into the application's final/ dir. fileName must be
+   * a plain "*.pdf" name (no path separators). Throws on unknown application.
+   */
+  saveFinalPdf(
+    groupSlug: string,
+    appSlug: string,
+    fileName: string,
+    pdf: Uint8Array,
+  ): Promise<FinalPdfMeta>;
+  /** Finalized PDFs for an application, newest first. */
+  listFinalPdfs(groupSlug: string, appSlug: string): Promise<FinalPdfMeta[]>;
+  /** Bytes of one finalized PDF, or null if it doesn't exist. */
+  getFinalPdf(
+    groupSlug: string,
+    appSlug: string,
+    fileName: string,
+  ): Promise<Uint8Array | null>;
+  /** Update an application's status (e.g. "finalized"). Throws if not found. */
+  setApplicationStatus(
+    groupSlug: string,
+    appSlug: string,
+    status: string,
+  ): Promise<ApplicationMeta>;
 }

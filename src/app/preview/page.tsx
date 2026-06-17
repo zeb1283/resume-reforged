@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
+import Link from "next/link";
 import { PreviewClient } from "./preview-client";
 
 // M1c demo page: renders the bundled fixtures through /api/render. M5a
@@ -16,6 +17,12 @@ export default function PreviewPage() {
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-6 p-8">
       <div>
+        <Link
+          href="/"
+          className="text-muted-foreground text-sm hover:underline"
+        >
+          ← Dashboard
+        </Link>
         <h1 className="text-2xl font-semibold">PDF preview</h1>
         <p className="text-muted-foreground">
           Sample resumes rendered to PDF in-process by Typst.

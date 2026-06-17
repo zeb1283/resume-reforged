@@ -94,10 +94,16 @@ export default async function GroupPage({
             <CardTitle>Base resume</CardTitle>
             <CardDescription>
               The starting point for every new application in this group.
-              Editing arrives with the resume editor milestone.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-3">
+            <Button
+              className="self-start"
+              variant="outline"
+              render={<Link href={`/groups/${group.slug}/base`} />}
+            >
+              Edit with live preview
+            </Button>
             <pre className="max-h-64 overflow-auto rounded-md border px-3 py-2 font-mono text-xs">
               {baseYaml}
             </pre>

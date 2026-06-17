@@ -69,7 +69,10 @@ pnpm dev
 ```
 
 Open <http://localhost:3000>. On first run the app creates its data directory, then visit
-**/settings** to add your API key. Visit **/source** to edit your source material in a YAML
+**/settings** to add your API key for any of the three supported providers (Anthropic,
+OpenAI, Google) and optionally pick a default model — it's preselected when tailoring, and
+you can still choose a different provider/model per generation. Visit **/source** to edit
+your source material in a YAML
 editor with live validation — syntax errors and schema violations are flagged inline as you
 type, and invalid documents can't be saved. Every save records a revision; the history
 panel lets you view any snapshot and restore it (a restore is itself a new revision, so
@@ -83,7 +86,32 @@ company, job title, and pasted job description, then either starts a new role gr
 branches from an existing group — if the group already has a base resume, the new
 application starts from a copy of it. Each group page shows its applications and base
 resume; each application page shows the stored job description and the current tailored
-resume (LLM tailoring itself arrives in a later milestone).
+resume.
+
+On the application page, pick a provider/model (your Settings default is preselected) and
+hit **Generate resume**: the app streams the LLM's progress, then saves the result as the
+application's `resume.yaml` with a revision — regenerating just adds another revision, so
+nothing is lost. Every generated bullet is checked against your source material; any bullet
+that can't be traced to a source bullet id is listed in a review card so you can verify it
+yourself. Generation needs an API key for the chosen provider (added on **/settings**).
+
+Once a resume exists, **Edit with live preview** (on the application page, or on the group
+page for the group's base resume) opens the resume editor: the same validating YAML editor
+as the source page, side by side with a live PDF preview that re-renders shortly after you
+stop typing. Invalid YAML never blanks the preview — the last valid render stays up with a
+note — and a resume that overflows one page shows a warning right in the editor. Saves are
+revisions, and the History tab offers the same view/restore as the source editor. The
+provenance check re-runs on the application page after every edit, so hand-edited bullets
+stay traceable too.
+
+When the resume is ready, hit **Finalize to PDF** on the application page: the current
+content is locked to a revision and rendered into the application's `final/` folder as
+`<revision>-<date>.pdf`, listed on the page for opening/downloading, and the application is
+marked **finalized**. A resume that overflows one page still finalizes, but with a clear
+warning so you can trim and finalize again (each finalize is tied to its revision). Next to
+it, **Update group base from this resume** promotes the application's resume to be the
+group's base — the starting point for the group's next application — with the previous base
+kept in the base's revision history.
 
 Other commands:
 
@@ -139,6 +167,11 @@ and are never sent to the browser (the Settings page shows only a masked form).
 Early development. Scaffolding (app, database, storage layer, settings/API key management),
 the YAML schemas, the Typst rendering pipeline (resume template, `/api/render`, PDF preview
 page with one-page enforcement), the source-material editor (live inline validation, saving
-with full revision history, view/restore), and role groups & applications (dashboard,
-create/branch flow, group and application pages) are complete; LLM tailoring is next. v1
-runs locally; PDF is the only output format.
+with full revision history, view/restore), role groups & applications (dashboard,
+create/branch flow, group and application pages), multi-provider LLM settings
+(Anthropic/OpenAI/Google keys, model picker with remembered default), and LLM tailoring
+(anti-embellishment pipeline with provenance checking, streaming generation on the
+application page), the resume/base editor with live PDF preview and per-document
+revision history, and finalize + base promotion (revision-locked PDFs in `final/`,
+promote-to-base) are complete; visual design and optional git sync are next. v1 runs
+locally; PDF is the only output format.

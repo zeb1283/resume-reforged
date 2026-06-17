@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { YamlEditor } from "@/components/editor/yaml-editor";
 import { formatPath } from "@/components/editor/diagnostics";
 import { sourceMaterialSchema } from "@/lib/schema/source";
@@ -108,6 +109,7 @@ export function SourceEditorClient({
 
         <div className="flex items-center gap-3">
           <Button onClick={handleSave} disabled={saving || !valid || !dirty}>
+            {saving ? <Spinner /> : null}
             {saving ? "Saving…" : "Save"}
           </Button>
           {issues === null ? (

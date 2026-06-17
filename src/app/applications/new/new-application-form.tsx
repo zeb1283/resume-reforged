@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
@@ -155,6 +156,7 @@ export function NewApplicationForm({
 
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={busy}>
+          {busy ? <Spinner /> : null}
           {busy ? "Creating…" : "Create application"}
         </Button>
         {error ? <p className="text-destructive text-sm">{error}</p> : null}

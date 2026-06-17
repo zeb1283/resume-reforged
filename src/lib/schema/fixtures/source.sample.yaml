@@ -42,6 +42,9 @@ work:
       - id: fb-slo-dashboards
         text: Designed SLO dashboards and on-call rotation, reducing page volume 60%
         skills: [Prometheus, Grafana]
+      - id: fb-failover-drills
+        text: Automated database failover drills, taking recovery time from 30 minutes to under 4
+        skills: [PostgreSQL, Automation]
       - id: fb-terraform-modules
         text: Wrote Terraform modules used by 12 teams for standardized VPCs
         skills: [Terraform, AWS]

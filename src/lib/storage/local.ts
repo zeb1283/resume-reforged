@@ -16,6 +16,8 @@ import {
   baseYamlPath,
   configPath,
   dbPath,
+  finalDir,
+  finalPdfPath,
   groupDir,
   groupsDir,
   jobPath,
@@ -31,6 +33,7 @@ import {
   type ApplicationMeta,
   type CreateApplicationInput,
   type DocumentKind,
+  type FinalPdfMeta,
   type GroupMeta,
   type RevisionMeta,
   type RevisionWithSnapshot,
@@ -40,6 +43,15 @@ import {
 } from "./types";
 
 const CONFIG_MODE = 0o600;
+
+// Final PDF names are stored and served by name — keep them path-safe.
+const FINAL_PDF_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*\.pdf$/;
+
+function assertFinalPdfName(fileName: string): void {
+  if (!FINAL_PDF_NAME.test(fileName)) {
+    throw new Error(`Invalid final PDF file name: ${fileName}`);
+  }
+}
 
 /**
  * v1 implementation: YAML files + SQLite index in a local data dir.
@@ -82,7 +94,13 @@ export class LocalStorage implements Storage {
         apiKeys[provider as keyof typeof apiKeys] = value;
       }
     }
-    const next = settingsSchema.parse({ ...current, apiKeys });
+    const merged: Settings = { ...current, apiKeys };
+    if (update.defaultModel === null) {
+      delete merged.defaultModel;
+    } else if (update.defaultModel !== undefined) {
+      merged.defaultModel = update.defaultModel;
+    }
+    const next = settingsSchema.parse(merged);
     await this.writeConfig(next);
     return next;
   }
@@ -297,10 +315,7 @@ export class LocalStorage implements Storage {
     text: string,
     message: string | null = null,
   ): Promise<SaveYamlResult> {
-    const application = await this.getApplication(groupSlug, appSlug);
-    if (!application) {
-      throw new Error(`Application not found: ${groupSlug}/${appSlug}`);
-    }
+    await this.requireApplication(groupSlug, appSlug);
     return this.saveResumeDocument(
       resumeYamlPath(this.dir, groupSlug, appSlug),
       "resume",
@@ -308,6 +323,79 @@ export class LocalStorage implements Storage {
       text,
       message,
     );
+  }
+
+  async saveFinalPdf(
+    groupSlug: string,
+    appSlug: string,
+    fileName: string,
+    pdf: Uint8Array,
+  ): Promise<FinalPdfMeta> {
+    await this.requireApplication(groupSlug, appSlug);
+    assertFinalPdfName(fileName);
+    await fs.mkdir(finalDir(this.dir, groupSlug, appSlug), { recursive: true });
+    const file = finalPdfPath(this.dir, groupSlug, appSlug, fileName);
+    await fs.writeFile(file, pdf);
+    const stat = await fs.stat(file);
+    return { fileName, createdAt: stat.mtime, size: stat.size };
+  }
+
+  async listFinalPdfs(
+    groupSlug: string,
+    appSlug: string,
+  ): Promise<FinalPdfMeta[]> {
+    await this.requireApplication(groupSlug, appSlug);
+    let names: string[];
+    try {
+      names = await fs.readdir(finalDir(this.dir, groupSlug, appSlug));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      return [];
+    }
+    const metas = await Promise.all(
+      names
+        .filter((name) => name.endsWith(".pdf"))
+        .map(async (fileName) => {
+          const stat = await fs.stat(
+            finalPdfPath(this.dir, groupSlug, appSlug, fileName),
+          );
+          return { fileName, createdAt: stat.mtime, size: stat.size };
+        }),
+    );
+    return metas.sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+    );
+  }
+
+  async getFinalPdf(
+    groupSlug: string,
+    appSlug: string,
+    fileName: string,
+  ): Promise<Uint8Array | null> {
+    assertFinalPdfName(fileName);
+    try {
+      return await fs.readFile(
+        finalPdfPath(this.dir, groupSlug, appSlug, fileName),
+      );
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      return null;
+    }
+  }
+
+  async setApplicationStatus(
+    groupSlug: string,
+    appSlug: string,
+    status: string,
+  ): Promise<ApplicationMeta> {
+    const application = await this.requireApplication(groupSlug, appSlug);
+    const updatedAt = new Date();
+    this.db
+      .update(applications)
+      .set({ status, updatedAt })
+      .where(eq(applications.id, application.id))
+      .run();
+    return { ...application, status, updatedAt };
   }
 
   /** Shared save path for base.yaml and resume.yaml (both resume-schema docs). */
@@ -331,6 +419,17 @@ export class LocalStorage implements Storage {
     const group = await this.getGroup(slug);
     if (!group) throw new Error(`Group not found: ${slug}`);
     return group;
+  }
+
+  private async requireApplication(
+    groupSlug: string,
+    appSlug: string,
+  ): Promise<ApplicationMeta> {
+    const application = await this.getApplication(groupSlug, appSlug);
+    if (!application) {
+      throw new Error(`Application not found: ${groupSlug}/${appSlug}`);
+    }
+    return application;
   }
 
   private async readOptional(file: string): Promise<string | null> {

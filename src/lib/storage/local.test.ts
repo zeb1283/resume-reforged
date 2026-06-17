@@ -72,6 +72,50 @@ describe("settings round-trip", () => {
     const stat = await fs.stat(configPath(dir));
     expect(stat.mode & 0o777).toBe(0o600);
   });
+
+  it("stores keys for all three providers independently", async () => {
+    const storage = await LocalStorage.open(dir);
+    await storage.updateSettings({ apiKeys: { anthropic: "sk-ant-1" } });
+    await storage.updateSettings({ apiKeys: { openai: "sk-oai-2" } });
+    await storage.updateSettings({ apiKeys: { google: "AIza-3" } });
+    await storage.updateSettings({ apiKeys: { openai: null } });
+
+    const settings = await storage.getSettings();
+    expect(settings.apiKeys).toEqual({
+      anthropic: "sk-ant-1",
+      google: "AIza-3",
+    });
+  });
+
+  it("remembers and clears the default model", async () => {
+    const storage = await LocalStorage.open(dir);
+    await storage.updateSettings({
+      defaultModel: { provider: "anthropic", model: "claude-opus-4-8" },
+    });
+
+    const reread = await LocalStorage.open(dir);
+    expect((await reread.getSettings()).defaultModel).toEqual({
+      provider: "anthropic",
+      model: "claude-opus-4-8",
+    });
+
+    await reread.updateSettings({ defaultModel: null });
+    expect((await reread.getSettings()).defaultModel).toBeUndefined();
+  });
+
+  it("updating keys leaves the default model untouched", async () => {
+    const storage = await LocalStorage.open(dir);
+    await storage.updateSettings({
+      defaultModel: { provider: "google", model: "gemini-3.5-flash" },
+    });
+    await storage.updateSettings({ apiKeys: { anthropic: "sk-ant-1" } });
+
+    const settings = await storage.getSettings();
+    expect(settings.defaultModel).toEqual({
+      provider: "google",
+      model: "gemini-3.5-flash",
+    });
+  });
 });
 
 const VALID_V1 = "basics:\n  name: Jane Doe\n";
@@ -418,5 +462,122 @@ describe("getSourceYaml", () => {
   it("ships a starter template that validates against the schema", () => {
     const result = parseSourceMaterial(STARTER_SOURCE_YAML);
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("final PDFs", () => {
+  const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46]); // "%PDF"
+
+  async function makeApp(storage: LocalStorage) {
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    return { group, app };
+  }
+
+  it("writes, lists (newest first), and reads back final PDFs", async () => {
+    const storage = await LocalStorage.open(dir);
+    const { group, app } = await makeApp(storage);
+
+    await storage.saveFinalPdf(group.slug, app.slug, "aaa-2026-06-11.pdf", PDF);
+    await tick();
+    await storage.saveFinalPdf(group.slug, app.slug, "bbb-2026-06-11.pdf", PDF);
+
+    const file = path.join(
+      dir,
+      "groups",
+      group.slug,
+      app.slug,
+      "final",
+      "aaa-2026-06-11.pdf",
+    );
+    await expect(fs.access(file)).resolves.toBeUndefined();
+
+    const list = await storage.listFinalPdfs(group.slug, app.slug);
+    expect(list.map((f) => f.fileName)).toEqual([
+      "bbb-2026-06-11.pdf",
+      "aaa-2026-06-11.pdf",
+    ]);
+
+    const bytes = await storage.getFinalPdf(
+      group.slug,
+      app.slug,
+      "aaa-2026-06-11.pdf",
+    );
+    expect(Buffer.from(bytes!)).toEqual(Buffer.from(PDF));
+  });
+
+  it("returns an empty list / null before anything is finalized", async () => {
+    const storage = await LocalStorage.open(dir);
+    const { group, app } = await makeApp(storage);
+    await expect(storage.listFinalPdfs(group.slug, app.slug)).resolves.toEqual(
+      [],
+    );
+    await expect(
+      storage.getFinalPdf(group.slug, app.slug, "nope.pdf"),
+    ).resolves.toBeNull();
+  });
+
+  it("rejects path-unsafe file names", async () => {
+    const storage = await LocalStorage.open(dir);
+    const { group, app } = await makeApp(storage);
+    for (const name of ["../escape.pdf", "a/b.pdf", "no-extension", ".pdf"]) {
+      await expect(
+        storage.saveFinalPdf(group.slug, app.slug, name, PDF),
+      ).rejects.toThrow(/Invalid final PDF file name/);
+      await expect(
+        storage.getFinalPdf(group.slug, app.slug, name),
+      ).rejects.toThrow(/Invalid final PDF file name/);
+    }
+  });
+
+  it("throws on an unknown application", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await expect(
+      storage.saveFinalPdf(group.slug, "nope", "a.pdf", PDF),
+    ).rejects.toThrow(/Application not found/);
+    await expect(storage.listFinalPdfs(group.slug, "nope")).rejects.toThrow(
+      /Application not found/,
+    );
+  });
+});
+
+describe("setApplicationStatus", () => {
+  it("updates status and bumps updatedAt", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    await tick();
+
+    const updated = await storage.setApplicationStatus(
+      group.slug,
+      app.slug,
+      "finalized",
+    );
+    expect(updated.status).toBe("finalized");
+    expect(updated.updatedAt.getTime()).toBeGreaterThan(
+      app.updatedAt.getTime(),
+    );
+
+    const reread = await storage.getApplication(group.slug, app.slug);
+    expect(reread?.status).toBe("finalized");
+  });
+
+  it("throws on an unknown application", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await expect(
+      storage.setApplicationStatus(group.slug, "nope", "finalized"),
+    ).rejects.toThrow(/Application not found/);
   });
 });

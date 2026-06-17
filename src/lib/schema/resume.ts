@@ -59,6 +59,7 @@ export const resumeSchema = z.strictObject({
 });
 
 export type ResumeBullet = z.infer<typeof resumeBulletSchema>;
+export type ResumeMeta = z.infer<typeof resumeMetaSchema>;
 export type Resume = z.infer<typeof resumeSchema>;
 
 export function parseResume(text: string): YamlParseResult<Resume> {

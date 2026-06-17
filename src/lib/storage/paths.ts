@@ -52,3 +52,20 @@ export function resumeYamlPath(
 ): string {
   return path.join(applicationDir(dir, groupSlug, appSlug), "resume.yaml");
 }
+
+export function finalDir(
+  dir: string,
+  groupSlug: string,
+  appSlug: string,
+): string {
+  return path.join(applicationDir(dir, groupSlug, appSlug), "final");
+}
+
+export function finalPdfPath(
+  dir: string,
+  groupSlug: string,
+  appSlug: string,
+  fileName: string,
+): string {
+  return path.join(finalDir(dir, groupSlug, appSlug), fileName);
+}

@@ -3,6 +3,17 @@ import { dataDir } from "./paths";
 import type { Storage } from "./types";
 
 export {
+  documentRef,
+  promoteResumeToBase,
+  restoreDocumentRevision,
+  saveDocument,
+} from "./documents";
+export type {
+  DocumentTarget,
+  PromoteToBaseResult,
+  RestoreDocumentResult,
+} from "./documents";
+export {
   baseDocumentRef,
   resumeDocumentRef,
   SOURCE_DOCUMENT_REF,
@@ -11,6 +22,7 @@ export type {
   ApplicationMeta,
   CreateApplicationInput,
   DocumentKind,
+  FinalPdfMeta,
   GroupMeta,
   RevisionMeta,
   RevisionWithSnapshot,
