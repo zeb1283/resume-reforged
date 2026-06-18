@@ -39,6 +39,13 @@ export async function POST(request: NextRequest) {
     if (error instanceof TypstCompileError) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
-    throw error;
+    // Unexpected failure (e.g. the Typst native addon misbehaving). Return a
+    // clean JSON body so clients always get a parseable error instead of a
+    // bare 500, while still logging the full cause for debugging.
+    console.error("Unexpected render failure:", error);
+    return NextResponse.json(
+      { error: "Rendering failed unexpectedly. Please try again." },
+      { status: 500 },
+    );
   }
 }

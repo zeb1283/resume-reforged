@@ -53,9 +53,9 @@ only.
 ### Versioning
 
 Every save of any YAML document writes a revision snapshot (stored in SQLite) that you can
-view and restore — no git knowledge required. Optionally, power users can enable git sync,
-which turns the data directory into a real git repository committed on every save. Git is
-never required.
+view and restore — no git knowledge required. The data directory is plain files, so power
+users are free to point it at their own git repository and commit it however they like;
+nothing in the app requires git.
 
 ## Getting started
 
@@ -76,9 +76,7 @@ your source material in a YAML
 editor with live validation — syntax errors and schema violations are flagged inline as you
 type, and invalid documents can't be saved. Every save records a revision; the history
 panel lets you view any snapshot and restore it (a restore is itself a new revision, so
-history is never lost). Visit **/preview** to see the bundled sample resumes
-rendered to PDF (with the one-page overflow warning demonstrated by the oversized sample)
-and download the result.
+history is never lost).
 
 The home page is the **dashboard**: it lists your role groups and the applications inside
 each, and is where you create groups and applications. **New application** asks for the
@@ -164,14 +162,14 @@ and are never sent to the browser (the Settings page shows only a masked form).
 
 ## Status
 
-Early development. Scaffolding (app, database, storage layer, settings/API key management),
-the YAML schemas, the Typst rendering pipeline (resume template, `/api/render`, PDF preview
-page with one-page enforcement), the source-material editor (live inline validation, saving
-with full revision history, view/restore), role groups & applications (dashboard,
-create/branch flow, group and application pages), multi-provider LLM settings
-(Anthropic/OpenAI/Google keys, model picker with remembered default), and LLM tailoring
-(anti-embellishment pipeline with provenance checking, streaming generation on the
-application page), the resume/base editor with live PDF preview and per-document
-revision history, and finalize + base promotion (revision-locked PDFs in `final/`,
-promote-to-base) are complete; visual design and optional git sync are next. v1 runs
-locally; PDF is the only output format.
+The local v1 is feature-complete end to end: maintain your source material, create role
+groups and applications (start a new group or branch from an existing base), tailor a resume
+from your source material with the provider/model of your choice (anti-embellishment pipeline
+with provenance checking and streaming generation), edit any document in a validating YAML
+editor with live PDF preview and full revision history (view/restore), and finalize to a
+revision-locked one-page PDF or promote a resume to the group's base. Everything runs locally
+with the "Forge" dark UI, and PDF is the only output format.
+
+The one deferred item is optional in-app **git sync** (auto-committing the data directory on
+every save) — until then, the data dir is plain files you can version-control yourself. App-
+level revision history works regardless and never requires git.
