@@ -26,31 +26,17 @@ export default async function ResumeEditorPage({
   );
 
   return (
-    <main className="mx-auto flex h-dvh max-w-7xl flex-col gap-4 p-8">
-      <div>
-        <p className="text-muted-foreground text-sm">
-          <Link href="/" className="hover:underline">
-            Dashboard
-          </Link>
-          {" / "}
-          <Link href={`/groups/${group.slug}`} className="hover:underline">
-            {group.name}
-          </Link>
-          {" / "}
-          <Link
-            href={`/groups/${group.slug}/${application.slug}`}
-            className="hover:underline"
-          >
-            {application.company} — {application.title}
-          </Link>
-        </p>
-        <h1 className="text-2xl font-semibold">
-          Resume — {application.company}, {application.title}
+    <main className="flex min-h-0 flex-1 flex-col gap-3 p-3.5">
+      <div className="flex items-center gap-3">
+        <h1 className="text-forge-heading text-[15px] font-semibold tracking-[-0.01em]">
+          {application.company} — {application.title}
         </h1>
-        <p className="text-muted-foreground text-sm">
-          Edit the tailored resume with a live PDF preview. Every save is a
-          revision.
-        </p>
+        <Link
+          href={`/groups/${group.slug}/${application.slug}`}
+          className="text-forge-ghost hover:text-forge-muted font-mono text-[11px]"
+        >
+          ← overview
+        </Link>
       </div>
       <ResumeEditorClient
         target={{

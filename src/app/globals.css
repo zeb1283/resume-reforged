@@ -5,11 +5,12 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* shadcn semantic tokens */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans);
-  --font-mono: var(--font-geist-mono);
-  --font-heading: var(--font-sans);
+  --font-sans: var(--font-archivo);
+  --font-mono: var(--font-jetbrains);
+  --font-heading: var(--font-archivo);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -39,6 +40,40 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+
+  /* forge accent tokens — namespaced to avoid collisions with shadcn utils */
+  --color-forge-page: var(--forge-page);
+  --color-forge-panel: var(--forge-panel);
+  --color-forge-inset: var(--forge-inset);
+  --color-forge-hover: var(--forge-hover);
+  --color-forge-orange-tint: var(--forge-orange-tint);
+  --color-forge-orange-card: var(--forge-orange-card);
+  --color-forge-green-tint: var(--forge-green-tint);
+  --color-forge-popover: var(--forge-popover);
+  --color-forge-border-strong: var(--forge-border-strong);
+  --color-forge-border-hover: var(--forge-border-hover);
+  --color-forge-border-orange: var(--forge-border-orange);
+  --color-forge-border-green: var(--forge-border-green);
+  --color-forge-heading: var(--forge-heading);
+  --color-forge-body: var(--forge-body);
+  --color-forge-secondary: var(--forge-secondary);
+  --color-forge-muted: var(--forge-muted);
+  --color-forge-faint: var(--forge-faint);
+  --color-forge-ghost: var(--forge-ghost);
+  --color-forge-disabled: var(--forge-disabled);
+  --color-forge-line: var(--forge-line);
+  --color-forge-key: var(--forge-key);
+  --color-forge-orange-badge: var(--forge-orange-badge);
+  --color-forge-orange-logo: var(--forge-orange-logo-a);
+  --color-forge-warn: var(--forge-warn);
+  --color-forge-warn-text: var(--forge-warn-text);
+  --color-forge-on-orange: var(--forge-on-orange);
+  --color-forge-green: var(--forge-green);
+  --color-forge-green-bar: var(--forge-green-bar);
+  --color-forge-blue: var(--forge-blue);
+  --color-forge-string: var(--forge-string);
+  --color-forge-date: var(--forge-date);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -48,73 +83,83 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * "Forge v2" dark theme. The app is always dark; <html> carries `.dark` so
+ * shadcn's `dark:` component variants fire, and these :root tokens are the
+ * single palette. Hex values come straight from the design handoff token table.
+ */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
-}
+  --radius: 0.5rem;
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #131214;
+  --foreground: #d6d2cc;
+  --card: #18161a;
+  --card-foreground: #d6d2cc;
+  --popover: #1d1b20;
+  --popover-foreground: #d6d2cc;
+  --primary: #ea6a22;
+  --primary-foreground: #16110c;
+  --secondary: #1b191e;
+  --secondary-foreground: #d6d2cc;
+  --muted: #1b191e;
+  --muted-foreground: #8d8893;
+  --accent: #221f26;
+  --accent-foreground: #ece8e2;
+  --destructive: #d8694e;
+  --border: #28252b;
+  --input: #322f36;
+  --ring: #c9743c;
+  --chart-1: #ef7831;
+  --chart-2: #8fd6a4;
+  --chart-3: #8fbcd6;
+  --chart-4: #cdb2ff;
+  --chart-5: #eb9663;
+
+  --sidebar: #18161a;
+  --sidebar-foreground: #a8a3ab;
+  --sidebar-primary: #ea6a22;
+  --sidebar-primary-foreground: #16110c;
+  --sidebar-accent: #221f26;
+  --sidebar-accent-foreground: #ece8e2;
+  --sidebar-border: #28252b;
+  --sidebar-ring: #c9743c;
+
+  /* forge accents */
+  --forge-page: #131214;
+  --forge-panel: #18161a;
+  --forge-inset: #1b191e;
+  --forge-hover: #221f26;
+  --forge-orange-tint: #221a16;
+  --forge-orange-card: #1d1814;
+  --forge-green-tint: #16201a;
+  --forge-popover: #1d1b20;
+  --forge-border-strong: #322f36;
+  --forge-border-hover: #4d4653;
+  --forge-border-orange: #4d3325;
+  --forge-border-green: #2f4d3a;
+  --forge-heading: #ece8e2;
+  --forge-body: #d6d2cc;
+  --forge-secondary: #b6b1ba;
+  --forge-muted: #a8a3ab;
+  --forge-faint: #8d8893;
+  --forge-ghost: #6e6a72;
+  --forge-disabled: #57535c;
+  --forge-line: #524e57;
+  --forge-key: #f08a45;
+  --forge-orange-badge: #eb9663;
+  --forge-orange-grad-a: #ef7831;
+  --forge-orange-grad-b: #d54f15;
+  --forge-orange-logo-a: #ea6a22;
+  --forge-orange-logo-b: #b53a10;
+  --forge-warn: #c9743c;
+  --forge-warn-text: #e0904f;
+  --forge-on-orange: #16110c;
+  --forge-green: #8fd6a4;
+  --forge-green-bar: #3f7a52;
+  --forge-blue: #8fbcd6;
+  --forge-string: #e3deda;
+  --forge-date: #cdb2ff;
+  --forge-scrim: rgba(8, 7, 9, 0.55);
 }
 
 @layer base {
@@ -126,5 +171,33 @@
   }
   html {
     @apply font-sans;
+  }
+}
+
+@layer components {
+  /* Primary CTA gradient (Regenerate, Finalize, Create application, …). */
+  .forge-grad {
+    background-image: linear-gradient(
+      150deg,
+      var(--forge-orange-grad-a),
+      var(--forge-orange-grad-b)
+    );
+  }
+  /* The "RR" logo mark gradient. */
+  .forge-logo-grad {
+    background-image: linear-gradient(
+      150deg,
+      var(--forge-orange-logo-a),
+      var(--forge-orange-logo-b)
+    );
+  }
+  /* Uppercase mono section headers: `API KEYS`, `REVISION HISTORY`, …
+     Pair with a text-color utility — this sets no color so callers can vary it. */
+  .forge-micro {
+    font-family: var(--font-jetbrains);
+    font-size: 9.5px;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
   }
 }

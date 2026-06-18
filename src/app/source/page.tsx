@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { getStorage, SOURCE_DOCUMENT_REF } from "@/lib/storage";
 import { SourceEditorClient } from "./source-editor-client";
 
@@ -12,20 +11,7 @@ export default async function SourcePage() {
   ]);
 
   return (
-    <main className="mx-auto flex h-dvh max-w-6xl flex-col gap-4 p-8">
-      <div>
-        <Link
-          href="/"
-          className="text-muted-foreground text-sm hover:underline"
-        >
-          ← Dashboard
-        </Link>
-        <h1 className="text-2xl font-semibold">Source material</h1>
-        <p className="text-muted-foreground text-sm">
-          Everything you have ever done, in one YAML file. Tailored resumes
-          only ever select from here. Every save is a revision.
-        </p>
-      </div>
+    <main className="flex min-h-0 flex-1 flex-col p-3.5">
       <SourceEditorClient initialText={text} revisions={revisions} />
     </main>
   );

@@ -1,13 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { PageHeader, StatusPill } from "@/components/forge";
 import { getStorage } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
@@ -27,89 +21,85 @@ export default async function GroupPage({
   ]);
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-8">
-      <div>
-        <Link
-          href="/"
-          className="text-muted-foreground text-sm hover:underline"
-        >
-          ← Dashboard
-        </Link>
-        <h1 className="text-2xl font-semibold">{group.name}</h1>
-        <p className="text-muted-foreground text-sm">
-          {baseYaml !== null
-            ? "Has a base resume — new applications in this group branch from it."
-            : "No base resume yet — the first tailored resume can be promoted into one (or it will be created by tailoring)."}
-        </p>
-      </div>
+    <main className="flex-1 overflow-auto">
+      <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-8 py-9">
+        <PageHeader
+          title={group.name}
+          description={
+            baseYaml !== null
+              ? "Has a base resume — new applications in this group branch from it."
+              : "No base resume yet — the first tailored resume can be promoted into one (or it will be created by tailoring)."
+          }
+          action={
+            <Button render={<Link href={`/applications/new?group=${group.slug}`} />}>
+              + New application
+            </Button>
+          }
+        />
 
-      <Button
-        className="self-start"
-        render={<Link href={`/applications/new?group=${group.slug}`} />}
-      >
-        New application in this group
-      </Button>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Applications</CardTitle>
-          <CardDescription>
-            One per job posting; each has its own tailored resume.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+        <div className="border-border bg-card overflow-hidden rounded-lg border">
+          <div className="border-border flex items-center gap-3 border-b px-[18px] py-3.5">
+            <span className="text-forge-heading text-sm font-semibold">
+              Applications
+            </span>
+            <span className="text-forge-ghost font-mono text-[11px]">
+              {group.slug}
+            </span>
+          </div>
           {applications.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-forge-faint px-[18px] py-3 text-[13px]">
               No applications yet.
             </p>
           ) : (
-            <ul className="divide-y rounded-md border">
-              {applications.map((app) => (
-                <li key={app.id}>
-                  <Link
-                    href={`/groups/${group.slug}/${app.slug}`}
-                    className="hover:bg-muted flex items-center justify-between gap-2 px-3 py-2"
-                  >
-                    <span className="text-sm">
-                      <span className="font-medium">{app.company}</span>
-                      <span className="text-muted-foreground">
-                        {" — "}
-                        {app.title}
-                      </span>
-                    </span>
-                    <span className="text-muted-foreground text-xs">
-                      {app.status}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            applications.map((app, i) => (
+              <Link
+                key={app.id}
+                href={`/groups/${group.slug}/${app.slug}`}
+                className={`hover:bg-forge-inset flex items-center gap-3.5 px-[18px] py-3 ${
+                  i < applications.length - 1 ? "border-b border-[#221f26]" : ""
+                }`}
+              >
+                <span className="text-forge-blue w-[150px] shrink-0 font-mono text-[11.5px]">
+                  {app.slug}
+                </span>
+                <span className="text-forge-body text-[13px]">
+                  <span className="text-forge-heading font-semibold">
+                    {app.company}
+                  </span>
+                  {" — "}
+                  {app.title}
+                </span>
+                <StatusPill status={app.status} />
+              </Link>
+            ))
           )}
-        </CardContent>
-      </Card>
+        </div>
 
-      {baseYaml !== null ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Base resume</CardTitle>
-            <CardDescription>
-              The starting point for every new application in this group.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            <Button
-              className="self-start"
-              variant="outline"
-              render={<Link href={`/groups/${group.slug}/base`} />}
-            >
-              Edit with live preview
-            </Button>
-            <pre className="max-h-64 overflow-auto rounded-md border px-3 py-2 font-mono text-xs">
+        {baseYaml !== null ? (
+          <div className="border-border bg-card overflow-hidden rounded-lg border">
+            <div className="border-border flex items-center justify-between gap-3 border-b px-[18px] py-3.5">
+              <div className="flex items-center gap-3">
+                <span className="text-forge-heading text-sm font-semibold">
+                  Base resume
+                </span>
+                <span className="text-forge-ghost font-mono text-[11px]">
+                  base.yaml
+                </span>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                render={<Link href={`/groups/${group.slug}/base`} />}
+              >
+                Edit with live preview
+              </Button>
+            </div>
+            <pre className="text-forge-secondary max-h-64 overflow-auto px-[18px] py-3 font-mono text-xs leading-[1.7]">
               {baseYaml}
             </pre>
-          </CardContent>
-        </Card>
-      ) : null}
+          </div>
+        ) : null}
+      </div>
     </main>
   );
 }

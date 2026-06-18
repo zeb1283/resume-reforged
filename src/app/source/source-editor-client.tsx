@@ -5,16 +5,15 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { YamlEditor } from "@/components/editor/yaml-editor";
+import {
+  RevisionHistory,
+  type SnapshotView,
+} from "@/components/editor/revision-history";
 import { formatPath } from "@/components/editor/diagnostics";
 import { sourceMaterialSchema } from "@/lib/schema/source";
 import type { YamlIssue } from "@/lib/schema/yaml";
 import type { RevisionMeta } from "@/lib/storage";
 import { getRevisionSnapshot, restoreSourceRevision, saveSource } from "./actions";
-
-interface SnapshotView {
-  revision: RevisionMeta;
-  text: string;
-}
 
 export function SourceEditorClient({
   initialText,
@@ -39,6 +38,7 @@ export function SourceEditorClient({
   // The starter template is shown before any save exists — allow saving it as-is.
   const dirty = text !== lastSavedText || revisions.length === 0;
   const valid = issues !== null && issues.length === 0;
+  const lineCount = text.split("\n").length;
 
   async function handleSave() {
     setSaving(true);
@@ -95,9 +95,29 @@ export function SourceEditorClient({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 gap-4">
-      <div className="flex min-h-0 flex-1 flex-col gap-2">
-        <div className="min-h-0 flex-1">
+    <div className="grid min-h-0 flex-1 grid-cols-[1fr_320px] gap-3.5">
+      {/* editor panel */}
+      <div className="border-border bg-card flex min-h-0 flex-col rounded-lg border">
+        <div className="border-border flex items-center justify-between gap-3 border-b pr-2 pl-1.5">
+          <div className="flex items-center">
+            <div className="text-forge-heading border-forge-orange-logo border-b-2 px-3.5 py-3 font-mono text-[11.5px]">
+              source.yaml
+            </div>
+            <div className="text-forge-ghost px-1.5 font-mono text-[11.5px]">
+              — everything you have ever done
+            </div>
+          </div>
+          <Button
+            size="sm"
+            onClick={handleSave}
+            disabled={saving || !valid || !dirty}
+          >
+            {saving ? <Spinner className="size-3.5" /> : null}
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </div>
+
+        <div className="min-h-0 flex-1 px-2 py-3">
           <YamlEditor
             key={doc.version}
             initialValue={doc.text}
@@ -107,119 +127,53 @@ export function SourceEditorClient({
           />
         </div>
 
-        <div className="flex items-center gap-3">
-          <Button onClick={handleSave} disabled={saving || !valid || !dirty}>
-            {saving ? <Spinner /> : null}
-            {saving ? "Saving…" : "Save"}
-          </Button>
-          {issues === null ? (
-            <span className="text-muted-foreground text-sm">Validating…</span>
-          ) : issues.length === 0 ? (
-            <span className="text-sm text-emerald-700 dark:text-emerald-400">
-              ✓ Valid{dirty ? " — unsaved changes" : " — saved"}
-            </span>
-          ) : (
-            <span className="text-destructive text-sm">
-              {issues.length} problem{issues.length === 1 ? "" : "s"} — fix
-              before saving
-            </span>
-          )}
-        </div>
-
         {issues !== null && issues.length > 0 ? (
           <IssueList issues={issues} />
         ) : null}
         {serverIssues !== null ? (
-          <div className="border-destructive rounded-md border px-3 py-2 text-sm">
-            <p className="text-destructive font-medium">
+          <div className="border-border border-t px-4 py-2.5">
+            <p className="text-destructive font-mono text-[11px]">
               Save rejected by the server:
             </p>
             <IssueList issues={serverIssues} bare />
           </div>
         ) : null}
+
+        <div className="border-border flex items-center gap-4 border-t px-4 py-2.5">
+          {issues === null ? (
+            <span className="text-forge-ghost font-mono text-[11px]">
+              validating…
+            </span>
+          ) : valid ? (
+            <span className="text-forge-green font-mono text-[11px]">
+              ✓ valid{dirty ? " — unsaved changes" : " — saved"}
+            </span>
+          ) : (
+            <span className="text-destructive font-mono text-[11px]">
+              {issues.length} problem{issues.length === 1 ? "" : "s"} — fix
+              before saving
+            </span>
+          )}
+          <span className="text-forge-ghost font-mono text-[11px]">
+            YAML · {lineCount} lines
+          </span>
+          <span className="text-forge-muted ml-auto font-mono text-[11px]">
+            tailored resumes only ever select from here
+          </span>
+        </div>
       </div>
 
-      <aside className="flex min-h-0 w-96 flex-col rounded-md border">
-        {viewing === null ? (
-          <>
-            <h2 className="border-b px-3 py-2 text-sm font-medium">History</h2>
-            {historyError ? (
-              <p className="text-destructive px-3 py-2 text-sm">
-                {historyError}
-              </p>
-            ) : null}
-            {revisions.length === 0 ? (
-              <p className="text-muted-foreground px-3 py-2 text-sm">
-                No revisions yet — every save lands here.
-              </p>
-            ) : (
-              <ul className="divide-y overflow-auto">
-                {revisions.map((revision) => (
-                  <li
-                    key={revision.id}
-                    className="flex items-center gap-2 px-3 py-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm" suppressHydrationWarning>
-                        {revision.createdAt.toLocaleString()}
-                      </p>
-                      <p className="text-muted-foreground truncate text-xs">
-                        {revision.message ?? "Manual save"}
-                      </p>
-                    </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busyRevisionId !== null}
-                      onClick={() => handleView(revision)}
-                    >
-                      View
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={busyRevisionId !== null}
-                      onClick={() => handleRestore(revision.id)}
-                    >
-                      Restore
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        ) : (
-          <>
-            <div className="flex items-center gap-2 border-b px-3 py-2">
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium" suppressHydrationWarning>
-                  {viewing.revision.createdAt.toLocaleString()}
-                </p>
-                <p className="text-muted-foreground truncate text-xs">
-                  {viewing.revision.message ?? "Manual save"}
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={busyRevisionId !== null}
-                onClick={() => handleRestore(viewing.revision.id)}
-              >
-                Restore
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setViewing(null)}
-              >
-                Back
-              </Button>
-            </div>
-            <pre className="min-h-0 flex-1 overflow-auto px-3 py-2 font-mono text-xs">
-              {viewing.text}
-            </pre>
-          </>
-        )}
+      {/* history rail */}
+      <aside className="border-border bg-card flex min-h-0 flex-col rounded-lg border">
+        <RevisionHistory
+          revisions={revisions}
+          viewing={viewing}
+          busyRevisionId={busyRevisionId}
+          historyError={historyError}
+          onView={handleView}
+          onRestore={handleRestore}
+          onBack={() => setViewing(null)}
+        />
       </aside>
     </div>
   );
@@ -229,7 +183,7 @@ function IssueList({ issues, bare }: { issues: YamlIssue[]; bare?: boolean }) {
   const list = (
     <ul className="text-destructive/90 list-inside list-disc">
       {issues.map((issue, index) => (
-        <li key={index} className="font-mono text-xs">
+        <li key={index} className="font-mono text-[11px]">
           {issue.path && issue.path.length > 0
             ? `${formatPath(issue.path)}: ${issue.message}`
             : issue.message}
@@ -239,7 +193,7 @@ function IssueList({ issues, bare }: { issues: YamlIssue[]; bare?: boolean }) {
   );
   if (bare) return list;
   return (
-    <div className="border-destructive max-h-40 overflow-auto rounded-md border px-3 py-2 text-sm">
+    <div className="border-border max-h-40 overflow-auto border-t px-4 py-2.5">
       {list}
     </div>
   );
