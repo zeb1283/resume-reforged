@@ -5,7 +5,6 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { createApplicationAction } from "./actions";
@@ -64,10 +63,18 @@ export function NewApplicationForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
-      <div className="flex gap-2">
+    <form
+      onSubmit={handleSubmit}
+      className="border-border bg-card flex flex-col gap-[18px] rounded-lg border p-5"
+    >
+      <div className="flex gap-3.5">
         <div className="flex flex-1 flex-col gap-2">
-          <Label htmlFor="company">Company</Label>
+          <label
+            htmlFor="company"
+            className="forge-micro text-forge-ghost"
+          >
+            Company
+          </label>
           <Input
             id="company"
             value={company}
@@ -76,7 +83,9 @@ export function NewApplicationForm({
           />
         </div>
         <div className="flex flex-1 flex-col gap-2">
-          <Label htmlFor="title">Job title</Label>
+          <label htmlFor="title" className="forge-micro text-forge-ghost">
+            Job title
+          </label>
           <Input
             id="title"
             value={title}
@@ -87,78 +96,118 @@ export function NewApplicationForm({
       </div>
 
       <div className="flex flex-col gap-2">
-        <Label htmlFor="jd">Job description</Label>
+        <label htmlFor="jd" className="forge-micro text-forge-ghost">
+          Job description{" "}
+          <span className="text-forge-disabled tracking-normal normal-case">
+            — becomes job.md
+          </span>
+        </label>
         <Textarea
           id="jd"
           value={jobDescription}
           onChange={(event) => setJobDescription(event.target.value)}
           placeholder="Paste the full job description here…"
-          rows={10}
-          className="font-mono text-sm"
+          rows={9}
+          className="font-mono text-[12px] leading-[1.7]"
         />
       </div>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-1.5 text-sm font-medium">Role group</legend>
+      <fieldset className="flex flex-col gap-2">
+        <legend className="forge-micro text-forge-ghost mb-1">Role group</legend>
+
         <label
+          onClick={() => hasGroups && setMode("branch")}
           className={cn(
-            "flex items-start gap-2 text-sm",
-            !hasGroups && "text-muted-foreground",
+            "flex cursor-pointer flex-col gap-2.5 rounded-[7px] border p-3.5",
+            mode === "branch"
+              ? "border-forge-border-orange bg-forge-orange-card"
+              : "border-border",
+            !hasGroups && "opacity-60",
           )}
         >
-          <input
-            type="radio"
-            name="mode"
-            checked={mode === "branch"}
-            onChange={() => setMode("branch")}
-            disabled={!hasGroups}
-            className="mt-0.5"
-          />
-          <span>
-            Branch from an existing group&apos;s base resume
-            {hasGroups ? "" : " (no groups yet)"}
-          </span>
+          <div className="flex items-center gap-2.5">
+            <span className="border-forge-border-hover flex size-3.5 shrink-0 items-center justify-center rounded-full border">
+              {mode === "branch" ? (
+                <span className="bg-forge-orange-logo block size-[7px] rounded-full" />
+              ) : null}
+            </span>
+            <input
+              type="radio"
+              name="mode"
+              checked={mode === "branch"}
+              onChange={() => setMode("branch")}
+              disabled={!hasGroups}
+              className="sr-only"
+            />
+            <span className="text-forge-heading text-[13px] font-medium">
+              Branch from an existing group&apos;s base resume
+              {hasGroups ? "" : " (no groups yet)"}
+            </span>
+          </div>
+          {mode === "branch" && hasGroups ? (
+            <select
+              aria-label="Group to branch from"
+              value={groupSlug}
+              onClick={(event) => event.stopPropagation()}
+              onChange={(event) => setGroupSlug(event.target.value)}
+              className="border-input bg-forge-inset text-forge-heading focus-visible:border-ring ml-6 h-9 w-full max-w-[280px] rounded-md border px-3 font-mono text-[11.5px] outline-none"
+            >
+              {groups.map((group) => (
+                <option key={group.slug} value={group.slug}>
+                  {group.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
         </label>
-        {mode === "branch" ? (
-          <select
-            aria-label="Group to branch from"
-            value={groupSlug}
-            onChange={(event) => setGroupSlug(event.target.value)}
-            className="border-input h-8 w-full max-w-xs rounded-lg border bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-          >
-            {groups.map((group) => (
-              <option key={group.slug} value={group.slug}>
-                {group.name}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="radio"
-            name="mode"
-            checked={mode === "new-group"}
-            onChange={() => setMode("new-group")}
-            className="mt-0.5"
-          />
-          <span>Start a new role group</span>
+
+        <label
+          onClick={() => setMode("new-group")}
+          className={cn(
+            "flex cursor-pointer flex-col gap-2.5 rounded-[7px] border p-3.5",
+            mode === "new-group"
+              ? "border-forge-border-orange bg-forge-orange-card"
+              : "border-border",
+          )}
+        >
+          <div className="flex items-center gap-2.5">
+            <span className="border-forge-border-hover flex size-3.5 shrink-0 items-center justify-center rounded-full border">
+              {mode === "new-group" ? (
+                <span className="bg-forge-orange-logo block size-[7px] rounded-full" />
+              ) : null}
+            </span>
+            <input
+              type="radio"
+              name="mode"
+              checked={mode === "new-group"}
+              onChange={() => setMode("new-group")}
+              className="sr-only"
+            />
+            <span className="text-forge-heading text-[13px] font-medium">
+              Start a new role group
+            </span>
+          </div>
+          {mode === "new-group" ? (
+            <Input
+              aria-label="New group name"
+              value={groupName}
+              onClick={(event) => event.stopPropagation()}
+              onChange={(event) => setGroupName(event.target.value)}
+              placeholder="e.g. Platform Engineer"
+              className="ml-6 max-w-[280px]"
+            />
+          ) : null}
         </label>
-        {mode === "new-group" ? (
-          <Input
-            aria-label="New group name"
-            value={groupName}
-            onChange={(event) => setGroupName(event.target.value)}
-            placeholder="e.g. Platform Engineer"
-            className="max-w-xs"
-          />
-        ) : null}
       </fieldset>
 
-      <div className="flex items-center gap-3">
+      <div className="border-border flex items-center gap-3.5 border-t pt-4">
         <Button type="submit" disabled={busy}>
           {busy ? <Spinner /> : null}
           {busy ? "Creating…" : "Create application"}
         </Button>
+        <span className="text-forge-ghost font-mono text-[10.5px]">
+          creates r1 and opens the editor
+        </span>
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
       </div>
     </form>

@@ -107,7 +107,7 @@ export function PreviewClient({
       </div>
 
       {state.exceedsOnePage ? (
-        <p className="rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-200">
+        <p className="border-forge-border-orange bg-forge-orange-tint text-forge-warn-text rounded-md border px-3 py-2.5 text-sm">
           This resume is {state.pageCount} pages — it must fit on one page.
         </p>
       ) : null}
@@ -115,7 +115,7 @@ export function PreviewClient({
       {state.warnings.map((warning) => (
         <p
           key={warning}
-          className="rounded-md border border-amber-400 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-600 dark:bg-amber-950 dark:text-amber-200"
+          className="border-forge-border-orange bg-forge-orange-tint text-forge-warn-text rounded-md border px-3 py-2.5 text-sm"
         >
           Renderer warning: {warning}
         </p>
@@ -127,7 +127,7 @@ export function PreviewClient({
         </p>
       ) : null}
 
-      <div className="h-[75vh] overflow-hidden rounded-md border">
+      <div className="border-border h-[75vh] overflow-hidden rounded-lg border bg-[#100f12]">
         {state.blobUrl ? (
           <object
             data={state.blobUrl}
@@ -135,13 +135,13 @@ export function PreviewClient({
             className="h-full w-full"
             aria-label="Resume PDF preview"
           >
-            <p className="p-4 text-sm">
+            <p className="text-forge-faint p-4 text-sm">
               Your browser can&apos;t display PDFs inline — use the download
               button above.
             </p>
           </object>
         ) : (
-          <p className="text-muted-foreground p-4 text-sm">
+          <p className="text-forge-faint p-4 text-sm">
             {state.loading ? "Rendering…" : "No preview available."}
           </p>
         )}

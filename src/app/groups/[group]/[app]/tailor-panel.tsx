@@ -137,7 +137,7 @@ export function TailorPanel({
           value={selection}
           onChange={(event) => setSelection(event.target.value)}
           disabled={streaming}
-          className="border-input bg-background h-9 flex-1 rounded-md border px-3 text-sm"
+          className="border-input bg-forge-inset text-forge-heading focus-visible:border-ring h-9 flex-1 rounded-md border px-3 font-mono text-[12px] outline-none disabled:opacity-50"
         >
           {PROVIDER_LIST.map((providerInfo) => (
             <optgroup key={providerInfo.id} label={providerInfo.label}>

@@ -2,8 +2,10 @@
 
 import { useEffect, useRef } from "react";
 import { yaml } from "@codemirror/lang-yaml";
+import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { linter, lintGutter } from "@codemirror/lint";
 import { EditorView } from "@codemirror/view";
+import { tags } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
 import type { z } from "zod";
 import { parseYaml, type YamlIssue } from "@/lib/schema/yaml";
@@ -20,6 +22,62 @@ export interface YamlEditorProps {
 }
 
 const LINT_DELAY_MS = 300;
+
+// "Forge v2" YAML token colors. Keys are orange, scalar/quoted values warm,
+// comments muted — the grammar can't tell id/date/sourceId apart from other
+// scalars, so all values share the warm tone (per handoff fidelity notes).
+const forgeHighlight = HighlightStyle.define([
+  { tag: tags.definition(tags.propertyName), color: "var(--forge-key)" },
+  { tag: tags.propertyName, color: "var(--forge-key)" },
+  { tag: tags.content, color: "var(--forge-string)" },
+  { tag: tags.string, color: "var(--forge-string)" },
+  { tag: tags.lineComment, color: "var(--forge-ghost)", fontStyle: "italic" },
+  { tag: tags.separator, color: "var(--forge-faint)" },
+  { tag: tags.punctuation, color: "var(--forge-faint)" },
+  { tag: tags.squareBracket, color: "var(--forge-faint)" },
+  { tag: tags.brace, color: "var(--forge-faint)" },
+  { tag: tags.keyword, color: "var(--forge-orange-badge)" },
+  { tag: tags.labelName, color: "var(--forge-blue)" },
+  { tag: tags.typeName, color: "var(--forge-date)" },
+  { tag: tags.meta, color: "var(--forge-faint)" },
+]);
+
+const forgeTheme = EditorView.theme(
+  {
+    "&": {
+      height: "100%",
+      fontSize: "13px",
+      backgroundColor: "transparent",
+      color: "var(--forge-secondary)",
+    },
+    ".cm-scroller": {
+      overflow: "auto",
+      fontFamily: "var(--font-jetbrains), monospace",
+      lineHeight: "1.8",
+    },
+    ".cm-gutters": {
+      backgroundColor: "transparent",
+      color: "var(--forge-line)",
+      border: "none",
+    },
+    ".cm-lineNumbers .cm-gutterElement": { color: "var(--forge-line)" },
+    ".cm-activeLine": { backgroundColor: "rgba(255,255,255,0.025)" },
+    ".cm-activeLineGutter": {
+      backgroundColor: "transparent",
+      color: "var(--forge-faint)",
+    },
+    "&.cm-focused .cm-cursor": { borderLeftColor: "var(--forge-key)" },
+    "&.cm-focused .cm-selectionBackground, .cm-selectionBackground": {
+      backgroundColor: "rgba(234,106,34,0.18)",
+    },
+    ".cm-foldPlaceholder": {
+      backgroundColor: "var(--forge-inset)",
+      borderColor: "var(--forge-border-strong)",
+      color: "var(--forge-faint)",
+    },
+  },
+  { dark: true },
+);
 
 export function YamlEditor({
   initialValue,
@@ -57,10 +115,8 @@ export function YamlEditor({
             propsRef.current.onChange?.(update.state.doc.toString());
           }
         }),
-        EditorView.theme({
-          "&": { height: "100%", fontSize: "13px" },
-          ".cm-scroller": { overflow: "auto" },
-        }),
+        syntaxHighlighting(forgeHighlight),
+        forgeTheme,
       ],
     });
     return () => view.destroy();
@@ -70,7 +126,7 @@ export function YamlEditor({
   return (
     <div
       ref={containerRef}
-      className="h-full min-h-0 overflow-hidden rounded-md border bg-white text-left dark:bg-zinc-950"
+      className="h-full min-h-0 overflow-hidden text-left"
     />
   );
 }

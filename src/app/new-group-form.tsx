@@ -32,8 +32,16 @@ export function NewGroupForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-2">
-      <Label htmlFor="group-name">Create a role group</Label>
+    <form
+      onSubmit={handleSubmit}
+      className="border-forge-border-strong hover:border-forge-border-hover flex flex-col gap-2.5 rounded-lg border border-dashed p-3.5"
+    >
+      <Label
+        htmlFor="group-name"
+        className="text-forge-ghost font-mono text-[11.5px]"
+      >
+        + new role group
+      </Label>
       <div className="flex gap-2">
         <Input
           id="group-name"
@@ -42,7 +50,11 @@ export function NewGroupForm() {
           placeholder="e.g. Platform Engineer"
           className="max-w-xs"
         />
-        <Button type="submit" variant="outline" disabled={busy || name.trim() === ""}>
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={busy || name.trim() === ""}
+        >
           {busy ? <Spinner /> : null}
           {busy ? "Creating…" : "Create group"}
         </Button>

@@ -1,12 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { PageHeader, StatusPill } from "@/components/forge";
 import { getStorage } from "@/lib/storage";
 import { NewGroupForm } from "./new-group-form";
 
@@ -16,97 +10,116 @@ export default async function DashboardPage() {
   const storage = await getStorage();
   const groups = await storage.listGroups();
   const groupsWithApps = await Promise.all(
-    groups.map(async (group) => ({
-      group,
-      applications: await storage.listApplications(group.slug),
-    })),
+    groups.map(async (group) => {
+      const [applications, baseYaml] = await Promise.all([
+        storage.listApplications(group.slug),
+        storage.getBaseYaml(group.slug),
+      ]);
+      return { group, applications, hasBase: baseYaml !== null };
+    }),
   );
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-8">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Resume Reforged</h1>
-          <p className="text-muted-foreground text-sm">
-            Role groups hold a base resume; each application branches it for
-            one job.
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Button variant="outline" render={<Link href="/source" />}>
-            Source material
-          </Button>
-          <Button variant="outline" render={<Link href="/preview" />}>
-            PDF preview
-          </Button>
-          <Button variant="outline" render={<Link href="/settings" />}>
-            Settings
-          </Button>
-        </div>
-      </div>
+    <main className="flex-1 overflow-auto">
+      <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-8 py-9">
+        <PageHeader
+          title="Role groups"
+          description="One source of truth, many tailored views. Each group holds a base resume; each application branches it for one job."
+          action={
+            <Button render={<Link href="/applications/new" />}>
+              + New application
+            </Button>
+          }
+        />
 
-      <Button className="self-start" render={<Link href="/applications/new" />}>
-        New application
-      </Button>
-
-      {groupsWithApps.length === 0 ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>No role groups yet</CardTitle>
-            <CardDescription>
-              Start with “New application”: paste a job description and it will
-              create your first group — or create an empty group below.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      ) : (
-        groupsWithApps.map(({ group, applications }) => (
-          <Card key={group.id}>
-            <CardHeader>
-              <CardTitle>
-                <Link href={`/groups/${group.slug}`} className="hover:underline">
+        {groupsWithApps.length === 0 ? (
+          <div className="border-border bg-card rounded-lg border p-5">
+            <p className="text-forge-heading text-sm font-medium">
+              No role groups yet
+            </p>
+            <p className="text-forge-faint mt-1.5 text-[13px] leading-[1.55]">
+              Start with “+ New application”: paste a job description and it
+              creates your first group — or create an empty group below.
+            </p>
+          </div>
+        ) : (
+          groupsWithApps.map(({ group, applications, hasBase }) => (
+            <div
+              key={group.id}
+              className="border-border bg-card overflow-hidden rounded-lg border"
+            >
+              <div className="border-border flex items-center gap-3 border-b px-[18px] py-3.5">
+                <Link
+                  href={`/groups/${group.slug}`}
+                  className="text-forge-heading text-sm font-semibold hover:underline"
+                >
                   {group.name}
                 </Link>
-              </CardTitle>
-              <CardDescription>
-                {applications.length} application
-                {applications.length === 1 ? "" : "s"}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
+                <span className="text-forge-ghost font-mono text-[11px]">
+                  {group.slug}
+                </span>
+                {hasBase ? (
+                  <span className="text-forge-green border-forge-border-green bg-forge-green-tint rounded-full border px-[9px] py-[3px] font-mono text-[9.5px] tracking-[0.08em]">
+                    base.yaml
+                  </span>
+                ) : (
+                  <span className="text-forge-faint border-forge-border-strong bg-forge-inset rounded-full border px-[9px] py-[3px] font-mono text-[9.5px] tracking-[0.08em]">
+                    no base yet
+                  </span>
+                )}
+                <Link
+                  href={`/applications/new?group=${group.slug}`}
+                  className="text-forge-faint hover:text-forge-orange-badge ml-auto font-mono text-[11px]"
+                >
+                  + application
+                </Link>
+              </div>
+
               {applications.length === 0 ? (
-                <p className="text-muted-foreground text-sm">
+                <p className="text-forge-faint px-[18px] py-3 text-[13px]">
                   No applications yet in this group.
                 </p>
               ) : (
-                <ul className="divide-y rounded-md border">
-                  {applications.map((app) => (
-                    <li key={app.id}>
-                      <Link
-                        href={`/groups/${group.slug}/${app.slug}`}
-                        className="hover:bg-muted flex items-center justify-between gap-2 px-3 py-2"
-                      >
-                        <span className="text-sm">
-                          <span className="font-medium">{app.company}</span>
-                          <span className="text-muted-foreground">
-                            {" — "}
-                            {app.title}
-                          </span>
-                        </span>
-                        <span className="text-muted-foreground text-xs">
-                          {app.status}
-                        </span>
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                applications.map((app, i) => (
+                  <Link
+                    key={app.id}
+                    href={`/groups/${group.slug}/${app.slug}`}
+                    className={`hover:bg-forge-inset flex items-center gap-3.5 px-[18px] py-3 ${
+                      i < applications.length - 1 ? "border-b border-[#221f26]" : ""
+                    }`}
+                  >
+                    <span className="text-forge-blue w-[150px] shrink-0 font-mono text-[11.5px]">
+                      {app.slug}
+                    </span>
+                    <span className="text-forge-body text-[13px]">
+                      <span className="text-forge-heading font-semibold">
+                        {app.company}
+                      </span>
+                      {" — "}
+                      {app.title}
+                    </span>
+                    <span
+                      className="text-forge-ghost ml-auto font-mono text-[10px]"
+                      suppressHydrationWarning
+                    >
+                      {app.createdAt.toLocaleDateString()}
+                    </span>
+                    <StatusPill status={app.status} />
+                  </Link>
+                ))
               )}
-            </CardContent>
-          </Card>
-        ))
-      )}
 
-      <NewGroupForm />
+              {!hasBase ? (
+                <p className="text-forge-ghost border-t border-[#221f26] px-[18px] py-2.5 font-mono text-[10.5px]">
+                  first finalized resume can be promoted to base.yaml
+                </p>
+              ) : null}
+            </div>
+          ))
+        )}
+
+        <NewGroupForm />
+      </div>
     </main>
   );
 }

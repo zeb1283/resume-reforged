@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import Link from "next/link";
+import { PageHeader } from "@/components/forge";
 import { PreviewClient } from "./preview-client";
 
 // M1c demo page: renders the bundled fixtures through /api/render. M5a
@@ -15,25 +15,19 @@ function fixture(name: string): string {
 
 export default function PreviewPage() {
   return (
-    <main className="mx-auto flex max-w-5xl flex-col gap-6 p-8">
-      <div>
-        <Link
-          href="/"
-          className="text-muted-foreground text-sm hover:underline"
-        >
-          ← Dashboard
-        </Link>
-        <h1 className="text-2xl font-semibold">PDF preview</h1>
-        <p className="text-muted-foreground">
-          Sample resumes rendered to PDF in-process by Typst.
-        </p>
+    <main className="flex-1 overflow-auto">
+      <div className="mx-auto flex max-w-[960px] flex-col gap-5 px-8 py-9">
+        <PageHeader
+          title="PDF preview"
+          description="Sample resumes rendered to PDF in-process by Typst."
+        />
+        <PreviewClient
+          fixtures={{
+            "Sample (one page)": fixture("resume.sample.yaml"),
+            "Oversized (too long)": fixture("resume.oversized.yaml"),
+          }}
+        />
       </div>
-      <PreviewClient
-        fixtures={{
-          "Sample (one page)": fixture("resume.sample.yaml"),
-          "Oversized (too long)": fixture("resume.oversized.yaml"),
-        }}
-      />
     </main>
   );
 }

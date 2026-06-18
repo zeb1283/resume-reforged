@@ -85,8 +85,8 @@ export function FinalizePanel({
             notice.tone === "error"
               ? "text-destructive text-sm"
               : notice.tone === "warning"
-                ? "text-sm text-amber-600"
-                : "text-sm"
+                ? "text-forge-warn-text text-sm"
+                : "text-forge-body text-sm"
           }
           role={notice.tone === "error" ? "alert" : "status"}
         >
@@ -95,22 +95,22 @@ export function FinalizePanel({
       ) : null}
 
       {finals.length > 0 ? (
-        <ul className="flex flex-col gap-1">
+        <ul className="flex flex-col gap-1.5">
           {finals.map((item) => (
             <li
               key={item.fileName}
-              className="flex items-baseline justify-between gap-2 rounded-md border px-3 py-2 text-sm"
+              className="border-border bg-forge-inset flex items-baseline justify-between gap-2 rounded-md border px-3 py-2.5 text-sm"
             >
               <a
                 href={`/api/final/${groupSlug}/${appSlug}/${item.fileName}`}
                 target="_blank"
                 rel="noreferrer"
-                className="font-mono hover:underline"
+                className="text-forge-orange-badge font-mono text-[11px] hover:underline"
               >
-                {item.fileName}
+                {item.fileName} ↓
               </a>
               <span
-                className="text-muted-foreground text-xs"
+                className="text-forge-ghost font-mono text-[10px]"
                 suppressHydrationWarning
               >
                 {new Date(item.createdAt).toLocaleString()}
@@ -119,7 +119,7 @@ export function FinalizePanel({
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-forge-faint text-[13px]">
           No finalized PDFs yet. Finalizing locks the current revision and
           renders it to a print-ready PDF.
         </p>

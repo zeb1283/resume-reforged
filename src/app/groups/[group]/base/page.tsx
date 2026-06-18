@@ -23,22 +23,17 @@ export default async function BaseEditorPage({
   );
 
   return (
-    <main className="mx-auto flex h-dvh max-w-7xl flex-col gap-4 p-8">
-      <div>
-        <p className="text-muted-foreground text-sm">
-          <Link href="/" className="hover:underline">
-            Dashboard
-          </Link>
-          {" / "}
-          <Link href={`/groups/${group.slug}`} className="hover:underline">
-            {group.name}
-          </Link>
-        </p>
-        <h1 className="text-2xl font-semibold">Base resume — {group.name}</h1>
-        <p className="text-muted-foreground text-sm">
-          The starting point for every new application in this group. Every
-          save is a revision.
-        </p>
+    <main className="flex min-h-0 flex-1 flex-col gap-3 p-3.5">
+      <div className="flex items-center gap-3">
+        <h1 className="text-forge-heading text-[15px] font-semibold tracking-[-0.01em]">
+          Base resume — {group.name}
+        </h1>
+        <Link
+          href={`/groups/${group.slug}`}
+          className="text-forge-ghost hover:text-forge-muted font-mono text-[11px]"
+        >
+          ← {group.slug}
+        </Link>
       </div>
       <ResumeEditorClient
         target={{ kind: "base", group: group.slug }}
