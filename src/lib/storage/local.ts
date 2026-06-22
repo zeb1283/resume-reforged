@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { openDb, type Db } from "@/lib/db/client";
 import { applications, groups } from "@/lib/db/schema";
 import { revisions } from "@/lib/db/schema";
@@ -195,6 +195,49 @@ export class LocalStorage implements Storage {
     return row ?? null;
   }
 
+  async deleteGroup(slug: string): Promise<void> {
+    const group = await this.requireGroup(slug);
+    const appSlugs = this.db
+      .select({ slug: applications.slug })
+      .from(applications)
+      .where(eq(applications.groupId, group.id))
+      .all()
+      .map((row) => row.slug);
+    const resumeRefs = appSlugs.map((appSlug) =>
+      resumeDocumentRef(group.slug, appSlug),
+    );
+
+    // FK (foreign_keys = ON) forces applications to go before the group row.
+    // Index deletions are one transaction; the dir removal follows.
+    this.db.transaction((tx) => {
+      if (resumeRefs.length > 0) {
+        tx.delete(revisions)
+          .where(
+            and(
+              eq(revisions.documentKind, "resume"),
+              inArray(revisions.documentRef, resumeRefs),
+            ),
+          )
+          .run();
+      }
+      tx.delete(revisions)
+        .where(
+          and(
+            eq(revisions.documentKind, "base"),
+            eq(revisions.documentRef, baseDocumentRef(group.slug)),
+          ),
+        )
+        .run();
+      tx.delete(applications).where(eq(applications.groupId, group.id)).run();
+      tx.delete(groups).where(eq(groups.id, group.id)).run();
+    });
+
+    await fs.rm(groupDir(this.dir, group.slug), {
+      recursive: true,
+      force: true,
+    });
+  }
+
   async createApplication(
     input: CreateApplicationInput,
   ): Promise<ApplicationMeta> {
@@ -277,6 +320,28 @@ export class LocalStorage implements Storage {
       )
       .get();
     return row ? { ...row, groupSlug: group.slug } : null;
+  }
+
+  async deleteApplication(groupSlug: string, appSlug: string): Promise<void> {
+    const application = await this.requireApplication(groupSlug, appSlug);
+    this.db.transaction((tx) => {
+      tx.delete(revisions)
+        .where(
+          and(
+            eq(revisions.documentKind, "resume"),
+            eq(
+              revisions.documentRef,
+              resumeDocumentRef(application.groupSlug, application.slug),
+            ),
+          ),
+        )
+        .run();
+      tx.delete(applications).where(eq(applications.id, application.id)).run();
+    });
+    await fs.rm(applicationDir(this.dir, application.groupSlug, application.slug), {
+      recursive: true,
+      force: true,
+    });
   }
 
   async getJobDescription(groupSlug: string, appSlug: string): Promise<string> {

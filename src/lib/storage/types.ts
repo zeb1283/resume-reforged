@@ -105,6 +105,12 @@ export interface Storage {
   /** All groups, sorted by name. */
   listGroups(): Promise<GroupMeta[]>;
   getGroup(slug: string): Promise<GroupMeta | null>;
+  /**
+   * Delete a group and everything under it: all its applications, the base
+   * resume, every base/resume revision, and the on-disk group directory.
+   * Throws if the group doesn't exist.
+   */
+  deleteGroup(slug: string): Promise<void>;
 
   /**
    * Create an application under a group: writes job.md, and — when the group
@@ -119,6 +125,12 @@ export interface Storage {
     groupSlug: string,
     appSlug: string,
   ): Promise<ApplicationMeta | null>;
+  /**
+   * Delete a single application: its resume revisions and the on-disk
+   * application directory (resume.yaml, job.md, finalized PDFs). The group and
+   * its base resume are untouched. Throws if the application doesn't exist.
+   */
+  deleteApplication(groupSlug: string, appSlug: string): Promise<void>;
   /** The job description pasted at application creation (job.md). */
   getJobDescription(groupSlug: string, appSlug: string): Promise<string>;
 

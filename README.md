@@ -86,6 +86,13 @@ application starts from a copy of it. Each group page shows its applications and
 resume; each application page shows the stored job description and the current tailored
 resume.
 
+You can also delete things. **Delete** on an application (dashboard row, group page row, or
+the application page itself) removes that application and everything under it — its
+`resume.yaml`, `job.md`, finalized PDFs, and resume revisions — leaving the group and its
+base resume intact. **Delete group** removes a whole role group and everything in it: all
+its applications, the base resume, every base/resume revision, and the on-disk group
+directory. Both ask for an inline confirmation first, and there is no undo.
+
 On the application page, pick a provider/model (your Settings default is preselected) and
 hit **Generate resume**: the app streams the LLM's progress, then saves the result as the
 application's `resume.yaml` with a revision — regenerating just adds another revision, so

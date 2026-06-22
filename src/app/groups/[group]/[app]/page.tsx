@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { DeleteApplicationButton } from "@/components/delete-controls";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/forge";
 import { PROVIDER_LIST, PROVIDERS, isKnownModel } from "@/lib/llm/models";
@@ -86,6 +87,15 @@ export default async function ApplicationPage({
               {application.company} — {application.title}
             </h1>
             <StatusPill status={application.status} />
+            <div className="ml-auto">
+              <DeleteApplicationButton
+                groupSlug={group.slug}
+                appSlug={application.slug}
+                trigger="Delete application"
+                prompt="Delete this application, its resume, and any finalized PDFs?"
+                redirectTo={`/groups/${group.slug}`}
+              />
+            </div>
           </div>
         </div>
 

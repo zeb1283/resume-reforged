@@ -252,6 +252,130 @@ describe("groups", () => {
   });
 });
 
+describe("deleteGroup", () => {
+  it("removes the group, its applications, base+resume revisions, and the dir", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await storage.saveBaseYaml(group.slug, VALID_RESUME, "base v1");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    await storage.saveResumeYaml(group.slug, app.slug, VALID_RESUME_V2, "tweak");
+
+    await storage.deleteGroup(group.slug);
+
+    await expect(storage.getGroup(group.slug)).resolves.toBeNull();
+    await expect(storage.getApplication(group.slug, app.slug)).resolves.toBeNull();
+    await expect(
+      storage.listRevisions("base", group.slug),
+    ).resolves.toEqual([]);
+    await expect(
+      storage.listRevisions("resume", `${group.slug}/${app.slug}`),
+    ).resolves.toEqual([]);
+    await expect(
+      fs.access(path.join(dir, "groups", group.slug)),
+    ).rejects.toThrow();
+  });
+
+  it("leaves other groups and their revisions untouched", async () => {
+    const storage = await LocalStorage.open(dir);
+    const keep = await storage.createGroup("Backend Engineer");
+    await storage.saveBaseYaml(keep.slug, VALID_RESUME, "keep base");
+    const drop = await storage.createGroup("Platform Engineer");
+    await storage.saveBaseYaml(drop.slug, VALID_RESUME);
+    await storage.saveSourceYaml(VALID_V1);
+
+    await storage.deleteGroup(drop.slug);
+
+    await expect(storage.getGroup(keep.slug)).resolves.toMatchObject({
+      name: "Backend Engineer",
+    });
+    await expect(storage.getBaseYaml(keep.slug)).resolves.toBe(VALID_RESUME);
+    await expect(
+      storage.listRevisions("base", keep.slug),
+    ).resolves.toHaveLength(1);
+    await expect(
+      storage.listRevisions("source", "source"),
+    ).resolves.toHaveLength(1);
+  });
+
+  it("throws on an unknown group", async () => {
+    const storage = await LocalStorage.open(dir);
+    await expect(storage.deleteGroup("nope")).rejects.toThrow(/Group not found/);
+  });
+});
+
+describe("deleteApplication", () => {
+  it("removes the app row, its resume revisions, and the app dir", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    await storage.saveResumeYaml(group.slug, app.slug, VALID_RESUME_V2, "tweak");
+
+    await storage.deleteApplication(group.slug, app.slug);
+
+    await expect(
+      storage.getApplication(group.slug, app.slug),
+    ).resolves.toBeNull();
+    await expect(
+      storage.listRevisions("resume", `${group.slug}/${app.slug}`),
+    ).resolves.toEqual([]);
+    await expect(
+      fs.access(path.join(dir, "groups", group.slug, app.slug)),
+    ).rejects.toThrow();
+    // The group itself survives.
+    await expect(storage.getGroup(group.slug)).resolves.not.toBeNull();
+  });
+
+  it("leaves the group base and sibling applications untouched", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await storage.saveBaseYaml(group.slug, VALID_RESUME, "base v1");
+    const keep = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Globex",
+      title: "Platform Engineer",
+      jobDescription: "jd",
+    });
+    const drop = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+
+    await storage.deleteApplication(group.slug, drop.slug);
+
+    await expect(storage.getApplication(group.slug, keep.slug)).resolves.toMatchObject(
+      { company: "Globex" },
+    );
+    await expect(storage.getBaseYaml(group.slug)).resolves.toBe(VALID_RESUME);
+    await expect(
+      storage.listRevisions("base", group.slug),
+    ).resolves.toHaveLength(1);
+    // The kept app keeps its branched-from-base revision.
+    await expect(
+      storage.listRevisions("resume", `${group.slug}/${keep.slug}`),
+    ).resolves.toHaveLength(1);
+  });
+
+  it("throws on an unknown application", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await expect(
+      storage.deleteApplication(group.slug, "nope"),
+    ).rejects.toThrow(/Application not found/);
+  });
+});
+
 describe("applications", () => {
   it("creates the documented dir layout: groups/<group>/<app>/job.md", async () => {
     const storage = await LocalStorage.open(dir);

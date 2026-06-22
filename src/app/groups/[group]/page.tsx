@@ -1,5 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import {
+  DeleteApplicationButton,
+  DeleteGroupButton,
+} from "@/components/delete-controls";
 import { Button } from "@/components/ui/button";
 import { PageHeader, StatusPill } from "@/components/forge";
 import { getStorage } from "@/lib/storage";
@@ -31,9 +35,18 @@ export default async function GroupPage({
               : "No base resume yet — the first tailored resume can be promoted into one (or it will be created by tailoring)."
           }
           action={
-            <Button render={<Link href={`/applications/new?group=${group.slug}`} />}>
-              + New application
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                render={<Link href={`/applications/new?group=${group.slug}`} />}
+              >
+                + New application
+              </Button>
+              <DeleteGroupButton
+                slug={group.slug}
+                name={group.name}
+                redirectTo="/"
+              />
+            </div>
           }
         />
 
@@ -52,25 +65,33 @@ export default async function GroupPage({
             </p>
           ) : (
             applications.map((app, i) => (
-              <Link
+              <div
                 key={app.id}
-                href={`/groups/${group.slug}/${app.slug}`}
                 className={`hover:bg-forge-inset flex items-center gap-3.5 px-[18px] py-3 ${
                   i < applications.length - 1 ? "border-b border-[#221f26]" : ""
                 }`}
               >
-                <span className="text-forge-blue w-[150px] shrink-0 font-mono text-[11.5px]">
-                  {app.slug}
-                </span>
-                <span className="text-forge-body text-[13px]">
-                  <span className="text-forge-heading font-semibold">
-                    {app.company}
+                <Link
+                  href={`/groups/${group.slug}/${app.slug}`}
+                  className="flex min-w-0 flex-1 items-center gap-3.5"
+                >
+                  <span className="text-forge-blue w-[150px] shrink-0 font-mono text-[11.5px]">
+                    {app.slug}
                   </span>
-                  {" — "}
-                  {app.title}
-                </span>
+                  <span className="text-forge-body truncate text-[13px]">
+                    <span className="text-forge-heading font-semibold">
+                      {app.company}
+                    </span>
+                    {" — "}
+                    {app.title}
+                  </span>
+                </Link>
                 <StatusPill status={app.status} />
-              </Link>
+                <DeleteApplicationButton
+                  groupSlug={group.slug}
+                  appSlug={app.slug}
+                />
+              </div>
             ))
           )}
         </div>
