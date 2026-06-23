@@ -11,10 +11,21 @@
 #let sans = "Source Sans 3"
 #let muted = luma(90)
 
-#set page(paper: "us-letter", margin: (x: 0.6in, y: 0.55in))
-#set text(font: sans, size: 10pt)
-#set par(leading: 0.5em)
-#set list(tight: true, indent: 0.5em, body-indent: 0.5em, spacing: 0.45em)
+// meta.style.density (default 1) scales body text and margins together: < 1
+// compresses to fit one page, > 1 loosens. At 1 every term below is unchanged,
+// so a resume with no style block renders identically (page-count fixtures).
+// All in-entry spacing is in `em`, so it tracks the scaled body size for free.
+#let density = resume.at("meta", default: (:)).at("style", default: (:)).at("density", default: 1.0)
+
+#set page(paper: "us-letter", margin: (x: 0.6in * density, y: 0.55in * density))
+#set text(font: sans, size: 10pt * density)
+// Tight within-bullet line spacing so wrapped (2-line) bullets read as a unit.
+#set par(leading: 0.42em)
+// Tight bullet-to-bullet spacing within an entry.
+#set list(tight: true, indent: 0.5em, body-indent: 0.5em, spacing: 0.42em)
+
+// Prominent entry headings (job role, project name, school).
+#let title-text(body) = text(weight: "bold", size: 11.5pt, body)
 
 #let date-range(item) = {
   let start = item.at("start", default: none)
@@ -26,26 +37,33 @@
 }
 
 #let section(title, body) = {
-  v(0.8em, weak: true)
+  v(1.05em, weak: true)
   text(font: serif, weight: "semibold", size: 10.5pt, tracking: 0.07em, upper(title))
-  v(-0.6em)
+  // Pull the rule up close under the section title.
+  v(-0.78em)
   line(length: 100%, stroke: 0.5pt + luma(150))
   v(0.1em)
   body
 }
 
-#let entry(main, aside, bullets: ()) = {
-  v(0.5em, weak: true)
+// `details` are compact, non-bullet lines (e.g. a project description or an
+// education entry's honors/coursework) rendered between the heading and bullets.
+#let entry(main, aside, details: (), bullets: ()) = {
+  v(0.8em, weak: true)
   if aside == none { main } else {
     grid(
       columns: (1fr, auto),
       column-gutter: 1em,
       main,
-      align(top + right, text(size: 9pt, fill: muted, aside)),
+      align(top + right, text(size: 10pt, fill: muted, aside)),
     )
   }
+  if details.len() > 0 {
+    v(0.42em, weak: true)
+    text(size: 9.5pt, details.join(linebreak()))
+  }
   if bullets.len() > 0 {
-    v(0.3em, weak: true)
+    v(0.45em, weak: true)
     list(..bullets.map(b => [#b.text]))
   }
 }
@@ -75,7 +93,7 @@
   section("Experience", {
     for e in resume.work {
       entry(
-        [#text(weight: "semibold")[#e.role], #e.org#if "location" in e [ · #e.location]],
+        [#title-text[#e.role], #e.org#if "location" in e [ · #e.location]],
         date-range(e),
         bullets: e.bullets,
       )
@@ -86,11 +104,13 @@
 #if resume.projects.len() > 0 {
   section("Projects", {
     for p in resume.projects {
-      let title = if "url" in p { link(p.url, text(weight: "semibold", p.name)) } //
-        else { text(weight: "semibold", p.name) }
+      let name = if "url" in p { link(p.url, title-text[#p.name]) } //
+        else { title-text[#p.name] }
       entry(
-        if "description" in p { [#title --- #p.description] } else { [#title] },
+        name,
         none,
+        // Description renders on its own line, not inline with the title.
+        details: if "description" in p { ([#emph(p.description)],) } else { () },
         bullets: p.bullets,
       )
     }
@@ -100,10 +120,21 @@
 #if resume.education.len() > 0 {
   section("Education", {
     for e in resume.education {
+      let details = ()
+      if "gpa" in e { details.push([#text(weight: "semibold")[GPA:] #e.gpa]) }
+      if e.at("honors", default: ()).len() > 0 {
+        details.push([#text(weight: "semibold")[Honors:] #e.honors.join(", ")])
+      }
+      if e.at("coursework", default: ()).len() > 0 {
+        details.push([#text(weight: "semibold")[Relevant Coursework:] #e.coursework.join(", ")])
+      }
+      if e.at("activities", default: ()).len() > 0 {
+        details.push([#text(weight: "semibold")[Activities:] #e.activities.join(", ")])
+      }
       entry(
-        [#text(weight: "semibold")[#e.school]#if "degree" in e [, #e.degree]#if "location" in e [ · #e.location]],
+        [#title-text[#e.school]#if "degree" in e [, #e.degree]#if "location" in e [ · #e.location]],
         date-range(e),
-        bullets: e.bullets,
+        details: details,
       )
     }
   })

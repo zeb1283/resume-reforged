@@ -30,7 +30,6 @@ describe("collectSourceBulletIds", () => {
   it("collects ids across all bullet sections", () => {
     const ids = collectSourceBulletIds(source);
     expect(ids.has("nw-k8s-migration")).toBe(true); // work
-    expect(ids.has("ed-ta")).toBe(true); // education
     expect(ids.has("pj-kubelint")).toBe(true); // projects
     expect(ids.has("ex-kubecon-talk")).toBe(true); // extras
     expect(ids.has("not-a-real-id")).toBe(false);

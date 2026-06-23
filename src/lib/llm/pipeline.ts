@@ -41,6 +41,7 @@ Hard rules (a violation makes the output worthless):
 - You may omit anything; you may never add anything.
 - Keep \`basics\` exactly as in the source material (links irrelevant to the job may be omitted).
 - The skills section may only contain keywords that appear in the source material's skills or bullet tags.
+- Education entries are facts: carry school, degree, dates, GPA, and any honors, coursework, and activities verbatim from the source material; select among them but never invent them.
 
 Selection guidance:
 - Target one printed page: prefer 3-5 bullets for recent, relevant roles and fewer or none for older or less relevant ones. Omit entire entries when they don't help.
@@ -76,9 +77,15 @@ export interface TailorResult {
 // every array — the model emits `[]` instead of omitting the key. Exported
 // for the regression test that pins the optional-parameter count.
 const requiredBullets = { bullets: z.array(resumeBulletSchema) };
+// Education has no bullets; its string lists are the arrays made required.
+const requiredEducationLists = {
+  honors: z.array(z.string()),
+  coursework: z.array(z.string()),
+  activities: z.array(z.string()),
+};
 export const generationSchema = resumeSchema.omit({ meta: true }).extend({
   basics: basicsSchema.extend({ links: z.array(linkSchema) }),
-  education: z.array(resumeEducationSchema.extend(requiredBullets)),
+  education: z.array(resumeEducationSchema.extend(requiredEducationLists)),
   work: z.array(resumeWorkSchema.extend(requiredBullets)),
   projects: z.array(resumeProjectSchema.extend(requiredBullets)),
   skills: z.array(skillGroupSchema),
@@ -136,6 +143,79 @@ export async function tailorResume(input: TailorInput): Promise<TailorResult> {
     prompt: buildTailoringPrompt(input),
   });
   return finalize(result.output, input);
+}
+
+/**
+ * The "trim to fit" pass (M8). Same anti-embellishment contract as tailoring,
+ * but the input is an already-tailored resume that runs long: the model may
+ * only remove and tighten, never add.
+ */
+export const TRIM_SYSTEM_PROMPT = `You shorten an already-tailored resume so it fits on exactly one printed page. The resume was built from the candidate's source material; your job is to cut, not to write.
+
+Hard rules (a violation makes the output worthless):
+- Only remove or tighten. Never invent or embellish employers, roles, titles, dates, locations, links, skills, metrics, or accomplishments. Never add a bullet, entry, or fact that is not already present. Never add, change, or round a number.
+- Keep the \`sourceId\` on every bullet you keep, copied unchanged from the input resume.
+- You may shorten a bullet's wording, but its facts must remain exactly the same.
+- Keep \`basics\`, \`education\`, and \`meta\` as in the input resume.
+
+How to trim to one page:
+- Drop the least valuable content first: weaker bullets, then older or less relevant entries entirely.
+- Prefer keeping bullets that match the job description's requirements and vocabulary.
+- Tighten the wording of bullets you keep so each is concise.
+- Keep entries in their existing order. Aim for 2-4 bullets on recent, relevant roles and fewer on older ones.`;
+
+export interface TrimInput {
+  /** AI SDK model instance (from the registry, or a mock in tests). */
+  model: LanguageModel;
+  /** The current, already-tailored resume that overflows one page. */
+  resume: Resume;
+  source: SourceMaterial;
+  /** The job description, to prioritize what to keep. Base resumes have none. */
+  jobDescription?: string;
+  /** Current page count (> 1), so the model knows how much to cut. */
+  pageCount: number;
+}
+
+export function buildTrimPrompt({
+  resume,
+  source,
+  jobDescription,
+  pageCount,
+}: Omit<TrimInput, "model">): string {
+  const sections = [
+    `The resume below renders to ${pageCount} pages but must fit on exactly one printed page. Remove and tighten content until it fits one page.`,
+  ];
+  if (jobDescription !== undefined && jobDescription.trim() !== "") {
+    sections.push(`## Job description\n\n${jobDescription.trim()}`);
+  }
+  sections.push(`## Current resume (YAML)\n\n${stringify(resume)}`);
+  sections.push(`## Source material (YAML)\n\n${stringify(source)}`);
+  return sections.join("\n\n");
+}
+
+/**
+ * Trim an overflowing resume to one page via the LLM, then re-run the
+ * provenance check. `meta` (group/role/job linkage and any style) is preserved
+ * from the input resume, never regenerated. Like tailoring, flagged bullets
+ * are returned rather than dropped — the user decides.
+ */
+export async function trimResumeToFit(input: TrimInput): Promise<TailorResult> {
+  const result = await generateText({
+    model: input.model,
+    output: resumeOutput,
+    system: TRIM_SYSTEM_PROMPT,
+    prompt: buildTrimPrompt(input),
+  });
+  // The model never emits `meta`; carry the original linkage/style through.
+  const resume: Resume =
+    input.resume.meta === undefined
+      ? result.output
+      : { ...result.output, meta: input.resume.meta };
+  return {
+    resume,
+    yaml: stringify(resume),
+    provenance: checkProvenance(resume, input.source),
+  };
 }
 
 export interface TailorStreamHandle {

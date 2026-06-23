@@ -6,10 +6,13 @@ import { parseResume, type Resume } from "@/lib/schema/resume";
 import { parseSourceMaterial } from "@/lib/schema/source";
 import {
   buildTailoringPrompt,
+  buildTrimPrompt,
   generationSchema,
   streamTailoredResume,
   TAILORING_SYSTEM_PROMPT,
   tailorResume,
+  TRIM_SYSTEM_PROMPT,
+  trimResumeToFit,
 } from "./pipeline";
 
 function loadFixture(name: string): string {
@@ -280,5 +283,129 @@ describe("tailorResume", () => {
     expect(TAILORING_SYSTEM_PROMPT).toContain(
       "You may omit anything; you may never add anything.",
     );
+  });
+});
+
+describe("trimResumeToFit", () => {
+  // An over-long resume whose meta carries linkage and a style nudge to keep.
+  const longResume: Resume = {
+    meta: {
+      group: "platform-engineer",
+      job: "acme-corp-sre",
+      style: { density: 0.95 },
+    },
+    basics: { name: "Avery Chen", email: "avery.chen@example.com", links: [] },
+    education: [],
+    projects: [],
+    extras: [],
+    work: [
+      {
+        org: "Northwind Cloud",
+        role: "Senior Platform Engineer",
+        start: "2022-03",
+        bullets: [
+          {
+            text: "Led migration of 40+ services to Kubernetes",
+            sourceId: "nw-k8s-migration",
+          },
+          {
+            text: "Built an internal developer platform on Backstage",
+            sourceId: "nw-idp-backstage",
+          },
+          { text: "Cut cloud spend 28%", sourceId: "nw-cost-cuts" },
+        ],
+      },
+    ],
+    skills: [{ name: "Infrastructure", keywords: ["Kubernetes", "AWS"] }],
+  };
+
+  // The model's reply: one bullet dropped, the rest tightened. `meta` omitted,
+  // exactly as the generation schema requires.
+  const trimmed = {
+    basics: { name: "Avery Chen", email: "avery.chen@example.com", links: [] },
+    education: [],
+    projects: [],
+    extras: [],
+    work: [
+      {
+        org: "Northwind Cloud",
+        role: "Senior Platform Engineer",
+        start: "2022-03",
+        bullets: [
+          {
+            text: "Migrated 40+ services to Kubernetes",
+            sourceId: "nw-k8s-migration",
+          },
+          {
+            text: "Cut cloud spend 28% via right-sizing and spot",
+            sourceId: "nw-cost-cuts",
+          },
+        ],
+      },
+    ],
+    skills: [{ name: "Infrastructure", keywords: ["Kubernetes", "AWS"] }],
+  };
+
+  it("returns a tightened resume, preserving meta linkage and style", async () => {
+    const result = await trimResumeToFit({
+      model: mockModel(trimmed),
+      resume: longResume,
+      source,
+      jobDescription: "platform engineer",
+      pageCount: 2,
+    });
+    expect(result.resume.work[0].bullets).toHaveLength(2);
+    // Linkage and the style nudge ride through unchanged.
+    expect(result.resume.meta).toEqual(longResume.meta);
+    expect(result.provenance).toEqual([]);
+    const reparsed = parseResume(result.yaml);
+    expect(reparsed.ok).toBe(true);
+  });
+
+  it("flags an invented bullet the trim pass may have introduced", async () => {
+    const embellished = structuredClone(trimmed);
+    embellished.work[0].bullets.push({
+      text: "Invented heroics",
+      sourceId: "not-a-real-id",
+    });
+    const result = await trimResumeToFit({
+      model: mockModel(embellished),
+      resume: longResume,
+      source,
+      pageCount: 2,
+    });
+    expect(result.provenance).toHaveLength(1);
+    expect(result.provenance[0].reason).toBe("unknown-source-id");
+  });
+
+  it("works without a job description (e.g. trimming a base resume)", async () => {
+    const result = await trimResumeToFit({
+      model: mockModel(trimmed),
+      resume: { ...longResume, meta: undefined },
+      source,
+      pageCount: 2,
+    });
+    expect(result.resume.meta).toBeUndefined();
+    expect(result.provenance).toEqual([]);
+  });
+
+  it("tells the model to cut, not invent, and passes page count + content", () => {
+    expect(TRIM_SYSTEM_PROMPT).toContain("Only remove or tighten");
+    expect(TRIM_SYSTEM_PROMPT).toContain("sourceId");
+    const prompt = buildTrimPrompt({
+      resume: longResume,
+      source,
+      jobDescription: "UNIQUE-TRIM-JD",
+      pageCount: 3,
+    });
+    expect(prompt).toContain("3 pages");
+    expect(prompt).toContain("exactly one printed page");
+    expect(prompt).toContain("UNIQUE-TRIM-JD");
+    expect(prompt).toContain("nw-k8s-migration"); // current resume travels along
+  });
+
+  it("omits the job-description section when none is given", () => {
+    const prompt = buildTrimPrompt({ resume: longResume, source, pageCount: 2 });
+    expect(prompt).not.toContain("## Job description");
   });
 });

@@ -35,6 +35,26 @@ describe("renderResume", () => {
     expect(exceedsOnePage).toBe(true);
   });
 
+  it("treats meta.style.density = 1 as a no-op", () => {
+    // The page-count fixtures only hold if a neutral style changes nothing.
+    const sample = fixture("resume.sample.yaml");
+    const neutral: Resume = {
+      ...sample,
+      meta: { ...sample.meta, style: { density: 1 } },
+    };
+    expect(renderResume(neutral).pageCount).toBe(renderResume(sample).pageCount);
+  });
+
+  it("compresses an overflowing resume to one page at a lower density", () => {
+    const over = fixture("resume.slightly-over.yaml");
+    expect(renderResume(over).exceedsOnePage).toBe(true);
+    const fitted: Resume = {
+      ...over,
+      meta: { ...over.meta, style: { density: 0.95 } },
+    };
+    expect(renderResume(fitted).exceedsOnePage).toBe(false);
+  });
+
   it("renders a minimal resume (basics only)", () => {
     if (!minimalResume.ok) throw new Error("minimal resume invalid");
     const { pdf, pageCount } = renderResume(minimalResume.data);

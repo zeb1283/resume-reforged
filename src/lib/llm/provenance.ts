@@ -1,12 +1,8 @@
 import type { Resume } from "@/lib/schema/resume";
 import type { SourceMaterial } from "@/lib/schema/source";
 
-export const BULLET_SECTIONS = [
-  "education",
-  "work",
-  "projects",
-  "extras",
-] as const;
+// Education carries no bullets, so it is not a provenance-bearing section.
+export const BULLET_SECTIONS = ["work", "projects", "extras"] as const;
 
 export type BulletSection = (typeof BULLET_SECTIONS)[number];
 
@@ -43,8 +39,6 @@ export function collectSourceBulletIds(source: SourceMaterial): Set<string> {
 function entryLabel(section: BulletSection, entry: unknown): string {
   const e = entry as Record<string, string | undefined>;
   switch (section) {
-    case "education":
-      return e.school ?? "";
     case "work":
       return `${e.org} — ${e.role}`;
     case "projects":

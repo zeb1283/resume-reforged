@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseResume, resumeSchema } from "./resume";
+import { parseResume, resumeSchema, setResumeDensity } from "./resume";
 
 const fixture = (name: string) =>
   readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
@@ -13,10 +13,10 @@ describe("resumeSchema", () => {
       expect(result.data.meta?.group).toBe("platform-engineer");
       expect(result.data.work[0].bullets[0].sourceId).toBe("nw-k8s-migration");
       // Every bullet in the sample is traceable to source material.
+      // (Education carries no bullets — it holds factual string lists.)
       const allBullets = [
         ...result.data.work,
         ...result.data.projects,
-        ...result.data.education,
         ...result.data.extras,
       ].flatMap((entry) => entry.bullets);
       expect(allBullets.length).toBeGreaterThan(0);
@@ -81,6 +81,22 @@ describe("resumeSchema", () => {
     expect(result.success).toBe(false);
   });
 
+  it("accepts a meta.style.density within bounds and rejects out-of-range", () => {
+    const ok = resumeSchema.safeParse({
+      basics: { name: "Avery Chen" },
+      meta: { style: { density: 0.9 } },
+    });
+    expect(ok.success).toBe(true);
+    if (ok.success) expect(ok.data.meta?.style?.density).toBe(0.9);
+
+    expect(
+      resumeSchema.safeParse({
+        basics: { name: "Avery Chen" },
+        meta: { style: { density: 0.5 } },
+      }).success,
+    ).toBe(false);
+  });
+
   it("reports YAML-level positions through parseResume", () => {
     const text = "basics:\n  name: 123\n";
     const result = parseResume(text);
@@ -91,5 +107,27 @@ describe("resumeSchema", () => {
       const [start, end] = issue.range!;
       expect(text.slice(start, end)).toBe("123");
     }
+  });
+});
+
+describe("setResumeDensity", () => {
+  it("creates meta.style.density and preserves comments", () => {
+    const text = "# my resume\nbasics:\n  name: Avery Chen\n";
+    const next = setResumeDensity(text, 0.925);
+    expect(next).toContain("# my resume");
+    const parsed = parseResume(next);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) expect(parsed.data.meta?.style?.density).toBe(0.925);
+  });
+
+  it("updates an existing density and rounds float noise away", () => {
+    const text =
+      "basics:\n  name: Avery Chen\nmeta:\n  group: pe\n  style:\n    density: 0.95\n";
+    const next = setResumeDensity(text, 0.8999999999);
+    const parsed = parseResume(next);
+    if (!parsed.ok) throw new Error("invalid");
+    expect(parsed.data.meta?.style?.density).toBe(0.9);
+    // Sibling meta keys are untouched.
+    expect(parsed.data.meta?.group).toBe("pe");
   });
 });

@@ -54,6 +54,12 @@ education:
     degree: B.S. Computer Science
     start: "2015"
     end: "2019"
+    honors:
+      - Dean's List
+    coursework:
+      - Operating Systems
+      - Distributed Systems
+      - Databases
 
 skills:
   - name: Languages

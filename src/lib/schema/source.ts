@@ -15,13 +15,18 @@ export const sourceBulletSchema = z.strictObject({
   skills: z.array(z.string().min(1)).default([]),
 });
 
+// Education is a record of facts, not tailorable accomplishments: it carries
+// string lists (no bullets, no ids) guarded only by the system prompt.
 export const sourceEducationSchema = z.strictObject({
   school: z.string().min(1),
   degree: z.string().min(1).optional(),
   location: z.string().min(1).optional(),
   start: z.string().min(1).optional(),
   end: z.string().min(1).optional(),
-  bullets: z.array(sourceBulletSchema).default([]),
+  gpa: z.string().min(1).optional(),
+  honors: z.array(z.string().min(1)).default([]),
+  coursework: z.array(z.string().min(1)).default([]),
+  activities: z.array(z.string().min(1)).default([]),
 });
 
 export const sourceWorkSchema = z.strictObject({
@@ -46,7 +51,7 @@ export const sourceExtraSchema = z.strictObject({
   bullets: z.array(sourceBulletSchema).default([]),
 });
 
-const BULLET_SECTIONS = ["education", "work", "projects", "extras"] as const;
+const BULLET_SECTIONS = ["work", "projects", "extras"] as const;
 
 export const sourceMaterialSchema = z
   .strictObject({

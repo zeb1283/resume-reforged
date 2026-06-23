@@ -35,6 +35,16 @@ export function saveDocument(
     : storage.saveResumeYaml(target.group, target.app, text, message);
 }
 
+/** Current raw text of a target document, or null if it doesn't exist yet. */
+export function getDocument(
+  storage: Storage,
+  target: DocumentTarget,
+): Promise<string | null> {
+  return target.kind === "base"
+    ? storage.getBaseYaml(target.group)
+    : storage.getResumeYaml(target.group, target.app);
+}
+
 /**
  * Restore = save the old snapshot as a new revision (history is never
  * rewritten). The revision must belong to the target document — restoring

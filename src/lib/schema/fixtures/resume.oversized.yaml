@@ -109,11 +109,15 @@ education:
     location: Austin, TX
     start: "2011"
     end: "2015"
-    bullets:
-      - text: Teaching assistant for the operating systems course for four semesters
-        sourceId: ed-ta
-      - text: Built the CS department's room-scheduling system as a capstone project, still in use five years later
-        sourceId: ed-capstone
+    honors:
+      - Dean's List
+      - Turing Scholar
+    coursework:
+      - Operating Systems
+      - Distributed Systems
+      - Databases
+      - Compilers
+      - Computer Networks
 
 skills:
   - name: Languages

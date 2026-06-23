@@ -15,9 +15,12 @@ education:
     degree: B.S. Computer Science
     start: "2011"
     end: "2015"
-    bullets:
-      - id: ed-ta
-        text: TA for the operating systems course, four semesters
+    honors:
+      - Dean's List
+    coursework:
+      - Operating Systems
+      - Distributed Systems
+      - Databases
 
 work:
   - org: Northwind Cloud

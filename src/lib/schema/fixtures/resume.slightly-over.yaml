@@ -1,0 +1,125 @@
+# A resume that runs just over one page at neutral density — the case the
+# auto-fit pass is for. A modest density reduction (no content dropped) brings
+# it back to a single page; see render/autofit.test.ts.
+meta:
+  group: platform-engineer
+  role: Platform Engineer
+  job: acme-corp-sre
+
+basics:
+  name: Avery Chen
+  label: Platform Engineer
+  email: avery.chen@example.com
+  phone: "+1 (555) 010-7788"
+  location: Austin, TX
+  links:
+    - label: GitHub
+      url: https://github.com/averychen
+    - label: LinkedIn
+      url: https://www.linkedin.com/in/averychen
+
+work:
+  - org: Northwind Cloud
+    role: Senior Platform Engineer
+    location: Austin, TX
+    start: 2022-03
+    bullets:
+      - text: Led the migration of more than 40 production services from a hand-rolled VM deployment system onto Kubernetes, cutting median deploy time from 45 minutes to under 6
+        sourceId: nw-k8s-migration
+      - text: Designed and built an internal developer platform on Backstage with golden-path templates and self-service provisioning, adopted by 9 product teams in its first quarter
+        sourceId: nw-idp-backstage
+      - text: Cut overall cloud spend 28% year over year by right-sizing over-provisioned workloads and moving fault-tolerant batch jobs to spot instances
+        sourceId: nw-cost-cuts
+      - text: Introduced progressive delivery with automated canary analysis across the 15 highest-traffic services, catching three would-be Sev-1 regressions before customers saw them
+        sourceId: nw-canary
+      - text: Authored the company-wide incident response runbook framework and ran quarterly game days, improving mean time to mitigation by roughly 40%
+        sourceId: nw-runbooks
+  - org: Fabrikam Systems
+    role: Site Reliability Engineer
+    location: Remote
+    start: 2019-06
+    end: 2022-02
+    bullets:
+      - text: Designed the on-call rotation, error budgets, and SLO dashboards for a 60-engineer organization, reducing page volume 60% year over year
+        sourceId: fb-slo-dashboards
+      - text: Automated database failover drills against the production PostgreSQL fleet, taking realistic recovery time from over 30 minutes to under 4
+        sourceId: fb-failover-drills
+      - text: Wrote and maintained the Terraform module library used by 12 teams to provision standardized VPCs, IAM boundaries, and clusters
+        sourceId: fb-terraform-modules
+      - text: Built a chaos-engineering harness that injected latency and dependency failures into staging weekly, surfacing 25 latent reliability bugs in six months
+        sourceId: fb-chaos
+  - org: Contoso Retail
+    role: DevOps Engineer
+    location: Dallas, TX
+    start: 2017-08
+    end: 2019-05
+    bullets:
+      - text: Containerized a 500k-line Java monolith and moved it to weekly zero-downtime deployments
+        sourceId: ct-containerization
+      - text: Stood up the company's first CI/CD pipelines, cutting merge-to-production from two weeks to one day
+        sourceId: ct-cicd
+      - text: Implemented blue-green deployments for the checkout path, eliminating costly maintenance windows
+        sourceId: ct-bluegreen
+  - org: Initech
+    role: Systems Administrator
+    location: Dallas, TX
+    start: 2015-06
+    end: 2017-07
+    bullets:
+      - text: Administered a fleet of 150 Linux servers across two datacenters, automating toil with Python and Ansible until manual work dropped below two hours per week
+        sourceId: it-fleet
+      - text: Led migration from physical servers to a VMware cluster, consolidating 80 machines onto 12 hosts and halving the hardware refresh budget
+        sourceId: it-vmware
+      - text: Designed and rehearsed the disaster-recovery plan later executed for real during a datacenter flood, restoring all tier-1 services within the objective
+        sourceId: it-dr
+
+projects:
+  - name: kubelint
+    url: https://github.com/averychen/kubelint
+    description: Static analyzer for Kubernetes manifests
+    bullets:
+      - text: Open-source linter with 1.4k GitHub stars; catches 30+ classes of misconfiguration
+        sourceId: pj-kubelint
+  - name: tfdrift
+    url: https://github.com/averychen/tfdrift
+    description: Terraform drift detection daemon
+    bullets:
+      - text: Continuously diffs live cloud state against Terraform state and posts drift reports to Slack
+        sourceId: pj-tfdrift
+  - name: homelab-k8s
+    description: Three-node bare-metal Kubernetes cluster
+    bullets:
+      - text: Bare-metal cluster running a full observability stack, used as a testbed for migrations
+        sourceId: pj-homelab
+
+education:
+  - school: University of Texas at Austin
+    degree: B.S. Computer Science
+    start: "2015"
+    end: "2019"
+    honors:
+      - Dean's List
+    coursework:
+      - Operating Systems
+      - Distributed Systems
+      - Databases
+
+skills:
+  - name: Languages
+    keywords: [Go, TypeScript, Python, Bash]
+  - name: Infrastructure
+    keywords: [Kubernetes, Terraform, AWS, GCP, Docker]
+  - name: Observability
+    keywords: [Prometheus, Grafana, OpenTelemetry]
+
+extras:
+  - title: Speaker, KubeCon NA 2024 — "Linting Your Way to Safer Clusters"
+    date: "2024"
+    bullets:
+      - text: Talk on manifest static analysis attended by ~400 people, recording past 20k views
+        sourceId: ex-kubecon-talk
+  - title: Organizer, Austin SRE Meetup
+    date: 2021—present
+    bullets:
+      - text: Run a monthly meetup that has grown from 15 to 120 members, including hands-on incident-response workshops
+        sourceId: ex-meetup

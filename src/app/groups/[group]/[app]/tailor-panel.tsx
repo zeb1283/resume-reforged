@@ -27,7 +27,6 @@ interface PartialEntry {
   bullets?: unknown[];
 }
 interface PartialResume {
-  education?: PartialEntry[];
   work?: PartialEntry[];
   projects?: PartialEntry[];
   extras?: PartialEntry[];
@@ -39,12 +38,7 @@ function countProgress(object: PartialResume): {
 } {
   let bullets = 0;
   let entries = 0;
-  for (const section of [
-    object.education,
-    object.work,
-    object.projects,
-    object.extras,
-  ]) {
+  for (const section of [object.work, object.projects, object.extras]) {
     if (!Array.isArray(section)) continue;
     entries += section.length;
     for (const entry of section) {

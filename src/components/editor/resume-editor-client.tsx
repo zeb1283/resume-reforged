@@ -3,9 +3,11 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
+  autoFitResume,
   getRevisionSnapshot,
   restoreResumeDocument,
   saveResumeDocument,
+  trimResumeWithAi,
 } from "@/app/groups/[group]/editor-actions";
 import { formatPath } from "@/components/editor/diagnostics";
 import {
@@ -15,7 +17,9 @@ import {
 import { YamlEditor } from "@/components/editor/yaml-editor";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { PROVIDER_LIST } from "@/lib/llm/models";
 import { resumeSchema } from "@/lib/schema/resume";
+import type { ProviderId } from "@/lib/schema/settings";
 import type { YamlIssue } from "@/lib/schema/yaml";
 import type { DocumentTarget, RevisionMeta } from "@/lib/storage";
 
@@ -41,10 +45,16 @@ export function ResumeEditorClient({
   target,
   initialText,
   revisions,
+  providerKeys,
+  initialSelection,
 }: {
   target: DocumentTarget;
   initialText: string;
   revisions: RevisionMeta[];
+  /** Which providers have an API key configured (booleans only — no keys). */
+  providerKeys: Record<ProviderId, boolean>;
+  /** Preselected "provider:model" for the AI trim, from settings.defaultModel. */
+  initialSelection: string;
 }) {
   const router = useRouter();
   const fileName = target.kind === "base" ? "base.yaml" : "resume.yaml";
@@ -66,6 +76,16 @@ export function ResumeEditorClient({
   const [rendering, setRendering] = useState(false);
   const blobUrlRef = useRef<string | null>(null);
   const renderSeqRef = useRef(0);
+
+  // "Trim to fit" controls, shown only when the preview overflows one page.
+  const [trimSelection, setTrimSelection] = useState(initialSelection);
+  const [trimBusy, setTrimBusy] = useState<null | "autofit" | "ai">(null);
+  const [trimMessage, setTrimMessage] = useState<{
+    kind: "info" | "warn";
+    text: string;
+  } | null>(null);
+  const [trimProvider] = trimSelection.split(":") as [ProviderId, string];
+  const trimHasKey = providerKeys[trimProvider] === true;
 
   const dirty = text !== lastSavedText;
   const valid = issues !== null && issues.length === 0;
@@ -160,26 +180,70 @@ export function ResumeEditorClient({
     }
   }
 
+  // Swap in server-produced text (restore / auto-fit / AI trim): remount the
+  // editor with it and treat it as the saved baseline.
+  function applyServerText(newText: string) {
+    setDoc((previous) => ({ text: newText, version: previous.version + 1 }));
+    setText(newText);
+    setLastSavedText(newText);
+    setIssues(null);
+    router.refresh();
+  }
+
   async function handleRestore(id: string) {
     setBusyRevisionId(id);
     setHistoryError(null);
     try {
       const result = await restoreResumeDocument(target, id);
       if (result.ok) {
-        setDoc((previous) => ({
-          text: result.text,
-          version: previous.version + 1,
-        }));
-        setText(result.text);
-        setLastSavedText(result.text);
-        setIssues(null);
+        applyServerText(result.text);
         setViewing(null);
-        router.refresh();
       } else {
         setHistoryError(result.error);
       }
     } finally {
       setBusyRevisionId(null);
+    }
+  }
+
+  async function handleAutoFit() {
+    setTrimBusy("autofit");
+    setTrimMessage(null);
+    try {
+      const result = await autoFitResume(target);
+      if (result.ok) {
+        applyServerText(result.text);
+        setTrimMessage({ kind: "info", text: "Tightened spacing to fit one page." });
+      } else {
+        setTrimMessage({ kind: "warn", text: result.error });
+      }
+    } finally {
+      setTrimBusy(null);
+    }
+  }
+
+  async function handleAiTrim() {
+    const [provider, model] = trimSelection.split(":") as [ProviderId, string];
+    setTrimBusy("ai");
+    setTrimMessage(null);
+    try {
+      const result = await trimResumeWithAi(target, provider, model);
+      if (!result.ok) {
+        setTrimMessage({ kind: "warn", text: result.error });
+        return;
+      }
+      applyServerText(result.text);
+      const flagged = result.provenance.length;
+      setTrimMessage(
+        flagged > 0
+          ? {
+              kind: "warn",
+              text: `Trimmed, but ${flagged} bullet${flagged === 1 ? "" : "s"} no longer trace to your source material — review them on the application page.`,
+            }
+          : { kind: "info", text: "Trimmed to fit one page." },
+      );
+    } finally {
+      setTrimBusy(null);
     }
   }
 
@@ -282,10 +346,69 @@ export function ResumeEditorClient({
         {tab === "preview" ? (
           <>
             {preview.exceedsOnePage ? (
-              <p className="border-forge-border-orange bg-forge-orange-tint text-forge-warn-text rounded-md border px-3 py-2.5 text-[12.5px]">
-                This resume is {preview.pageCount} pages — it must fit on one
-                page.
-              </p>
+              <div className="border-forge-border-orange bg-forge-orange-tint flex flex-col gap-2.5 rounded-md border px-3 py-2.5">
+                <p className="text-forge-warn-text text-[12.5px]">
+                  This resume is {preview.pageCount} pages — it must fit on one
+                  page. Tighten spacing, or let AI trim the content.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleAutoFit}
+                    disabled={trimBusy !== null}
+                  >
+                    {trimBusy === "autofit" ? (
+                      <Spinner className="size-3.5" />
+                    ) : null}
+                    Auto-fit spacing
+                  </Button>
+                  <span className="text-forge-ghost font-mono text-[11px]">
+                    or
+                  </span>
+                  <select
+                    value={trimSelection}
+                    onChange={(event) => setTrimSelection(event.target.value)}
+                    disabled={trimBusy !== null}
+                    className="border-input bg-forge-inset text-forge-heading focus-visible:border-ring h-8 rounded-md border px-2 font-mono text-[11px] outline-none disabled:opacity-50"
+                  >
+                    {PROVIDER_LIST.map((providerInfo) => (
+                      <optgroup key={providerInfo.id} label={providerInfo.label}>
+                        {providerInfo.models.map((modelOption) => (
+                          <option
+                            key={modelOption.id}
+                            value={`${providerInfo.id}:${modelOption.id}`}
+                          >
+                            {modelOption.label}
+                            {providerKeys[providerInfo.id] ? "" : " — no key"}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                  <Button
+                    size="sm"
+                    onClick={handleAiTrim}
+                    disabled={trimBusy !== null || !trimHasKey}
+                  >
+                    {trimBusy === "ai" ? <Spinner className="size-3.5" /> : null}
+                    Trim with AI
+                  </Button>
+                </div>
+                {!trimHasKey ? (
+                  <p className="text-forge-faint text-[11.5px]">
+                    No API key for this provider — add one in Settings to trim
+                    with AI.
+                  </p>
+                ) : null}
+                {trimMessage ? (
+                  <p
+                    className={`text-[11.5px] ${trimMessage.kind === "warn" ? "text-forge-warn-text" : "text-forge-green"}`}
+                  >
+                    {trimMessage.text}
+                  </p>
+                ) : null}
+              </div>
             ) : null}
             {preview.warnings.map((warning) => (
               <p

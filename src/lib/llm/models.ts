@@ -1,4 +1,8 @@
-import { PROVIDER_IDS, type ProviderId } from "@/lib/schema/settings";
+import {
+  PROVIDER_IDS,
+  type ProviderId,
+  type Settings,
+} from "@/lib/schema/settings";
 
 export interface ModelOption {
   /** Exact model ID string as the provider's API expects it. Never modify. */
@@ -62,4 +66,22 @@ export const PROVIDER_LIST: ProviderInfo[] = PROVIDER_IDS.map(
 
 export function isKnownModel(provider: ProviderId, model: string): boolean {
   return PROVIDERS[provider].models.some((m) => m.id === model);
+}
+
+/**
+ * The "provider:model" to preselect in a model picker: the user's remembered
+ * default when it's still valid, else the first provider with a key, else
+ * Anthropic. Shared by the tailor panel and the editor's trim control.
+ */
+export function pickDefaultSelection(
+  settings: Settings,
+  providerKeys: Record<ProviderId, boolean>,
+): string {
+  const remembered = settings.defaultModel;
+  if (remembered && isKnownModel(remembered.provider, remembered.model)) {
+    return `${remembered.provider}:${remembered.model}`;
+  }
+  const withKey = PROVIDER_LIST.find((p) => providerKeys[p.id]);
+  const provider = withKey ?? PROVIDERS.anthropic;
+  return `${provider.id}:${provider.defaultModel}`;
 }

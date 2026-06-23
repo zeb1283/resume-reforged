@@ -4,6 +4,7 @@ import type { Storage } from "./types";
 
 export {
   documentRef,
+  getDocument,
   promoteResumeToBase,
   restoreDocumentRevision,
   saveDocument,

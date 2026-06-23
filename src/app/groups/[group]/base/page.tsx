@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ResumeEditorClient } from "@/components/editor/resume-editor-client";
+import { PROVIDER_LIST, pickDefaultSelection } from "@/lib/llm/models";
+import type { ProviderId } from "@/lib/schema/settings";
 import { baseDocumentRef, getStorage } from "@/lib/storage";
 
 export const dynamic = "force-dynamic";
@@ -17,10 +19,13 @@ export default async function BaseEditorPage({
   const baseYaml = await storage.getBaseYaml(group.slug);
   // No base yet — nothing to edit; the group page explains how one appears.
   if (baseYaml === null) redirect(`/groups/${group.slug}`);
-  const revisions = await storage.listRevisions(
-    "base",
-    baseDocumentRef(group.slug),
-  );
+  const [revisions, settings] = await Promise.all([
+    storage.listRevisions("base", baseDocumentRef(group.slug)),
+    storage.getSettings(),
+  ]);
+  const providerKeys = Object.fromEntries(
+    PROVIDER_LIST.map((p) => [p.id, Boolean(settings.apiKeys[p.id]?.trim())]),
+  ) as Record<ProviderId, boolean>;
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-3 p-3.5">
@@ -39,6 +44,8 @@ export default async function BaseEditorPage({
         target={{ kind: "base", group: group.slug }}
         initialText={baseYaml}
         revisions={revisions}
+        providerKeys={providerKeys}
+        initialSelection={pickDefaultSelection(settings, providerKeys)}
       />
     </main>
   );

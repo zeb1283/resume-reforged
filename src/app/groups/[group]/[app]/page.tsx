@@ -3,29 +3,16 @@ import { notFound } from "next/navigation";
 import { DeleteApplicationButton } from "@/components/delete-controls";
 import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/forge";
-import { PROVIDER_LIST, PROVIDERS, isKnownModel } from "@/lib/llm/models";
+import { PROVIDER_LIST, pickDefaultSelection } from "@/lib/llm/models";
 import { checkProvenance, type ProvenanceFlag } from "@/lib/llm/provenance";
 import { parseResume } from "@/lib/schema/resume";
-import type { ProviderId, Settings } from "@/lib/schema/settings";
+import type { ProviderId } from "@/lib/schema/settings";
 import { parseSourceMaterial } from "@/lib/schema/source";
 import { getStorage } from "@/lib/storage";
 import { FinalizePanel } from "./finalize-panel";
 import { TailorPanel } from "./tailor-panel";
 
 export const dynamic = "force-dynamic";
-
-function pickInitialSelection(
-  settings: Settings,
-  providerKeys: Record<ProviderId, boolean>,
-): string {
-  const remembered = settings.defaultModel;
-  if (remembered && isKnownModel(remembered.provider, remembered.model)) {
-    return `${remembered.provider}:${remembered.model}`;
-  }
-  const withKey = PROVIDER_LIST.find((p) => providerKeys[p.id]);
-  const provider = withKey ?? PROVIDERS.anthropic;
-  return `${provider.id}:${provider.defaultModel}`;
-}
 
 const FLAG_REASONS: Record<ProvenanceFlag["reason"], string> = {
   "missing-source-id": "no sourceId — cannot be traced to your source material",
@@ -114,7 +101,7 @@ export default async function ApplicationPage({
             appSlug={application.slug}
             hasResume={resumeYaml !== null}
             providerKeys={providerKeys}
-            initialSelection={pickInitialSelection(settings, providerKeys)}
+            initialSelection={pickDefaultSelection(settings, providerKeys)}
           />
           {resumeYaml !== null ? (
             <>

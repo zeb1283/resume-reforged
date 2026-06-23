@@ -109,6 +109,14 @@ revisions, and the History tab offers the same view/restore as the source editor
 provenance check re-runs on the application page after every edit, so hand-edited bullets
 stay traceable too.
 
+**Trim to fit.** When the preview runs over one page, the warning offers two ways back to a
+single page. **Auto-fit spacing** is the cheap, no-AI first resort: it tightens the layout a
+notch at a time (a single `meta.style.density` knob the renderer applies to text size and
+margins) until the resume fits — no content is touched. **Trim with AI** runs an LLM pass
+that shortens and drops the least important bullets to reach one page; it never invents
+anything, keeps every kept bullet traceable to your source material, and re-runs the
+provenance check. Each is saved as a new revision, so nothing is lost.
+
 When the resume is ready, hit **Finalize to PDF** on the application page: the current
 content is locked to a revision and rendered into the application's `final/` folder as
 `<revision>-<date>.pdf`, listed on the page for opening/downloading, and the application is
