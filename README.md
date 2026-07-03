@@ -80,6 +80,17 @@ type, and invalid documents can't be saved. Every save records a revision; the h
 panel lets you view any snapshot and restore it (a restore is itself a new revision, so
 history is never lost).
 
+Both YAML editors (source and resume) know the schema as you type. Autocomplete suggests
+the keys that are valid at the cursor's position — start typing a key, or press
+**Ctrl+Space** on a blank line — with required keys listed first and keys already present
+filtered out. Completing a list key (like `work`) or completing after a `- ` inserts a
+snippet of that entry's required fields; **Tab** jumps between the blanks. The suggestions
+are derived from the same schemas that validate the document, so they never disagree with
+the inline diagnostics. Standard editing niceties are there too: **Ctrl+F** opens
+find/replace (with replace-all), **Ctrl+D** selects the next occurrence of the current
+selection for multi-cursor edits, **Ctrl+Shift+L** selects all occurrences at once, and
+**Tab** indents the selection. (Cmd instead of Ctrl on macOS.)
+
 The home page is the **dashboard**: it lists your role groups and the applications inside
 each, and is where you create groups and applications. **New application** asks for the
 company, job title, and pasted job description, then either starts a new role group or

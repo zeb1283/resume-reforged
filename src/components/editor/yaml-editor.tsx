@@ -1,14 +1,16 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { indentWithTab } from "@codemirror/commands";
 import { yaml } from "@codemirror/lang-yaml";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
 import { linter, lintGutter } from "@codemirror/lint";
-import { EditorView } from "@codemirror/view";
+import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
 import type { z } from "zod";
 import { parseYaml, type YamlIssue } from "@/lib/schema/yaml";
+import { yamlSchemaCompletion } from "./completion";
 import { issuesToDiagnostics } from "./diagnostics";
 
 export interface YamlEditorProps {
@@ -75,6 +77,61 @@ const forgeTheme = EditorView.theme(
       borderColor: "var(--forge-border-strong)",
       color: "var(--forge-faint)",
     },
+    // Autocomplete tooltip (M12) + snippet fields.
+    ".cm-tooltip": {
+      backgroundColor: "var(--forge-popover)",
+      border: "1px solid var(--forge-border-strong)",
+      color: "var(--forge-secondary)",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul": {
+      fontFamily: "var(--font-jetbrains), monospace",
+      fontSize: "12px",
+    },
+    ".cm-tooltip.cm-tooltip-autocomplete > ul > li[aria-selected]": {
+      backgroundColor: "rgba(234,106,34,0.18)",
+      color: "var(--forge-heading)",
+    },
+    ".cm-completionDetail": {
+      color: "var(--forge-faint)",
+      fontStyle: "normal",
+      marginLeft: "0.75em",
+    },
+    ".cm-completionMatchedText": {
+      textDecoration: "none",
+      color: "var(--forge-key)",
+    },
+    ".cm-snippetField": { backgroundColor: "rgba(234,106,34,0.12)" },
+    // Search panel (Ctrl/Cmd+F) in forge colors.
+    ".cm-panels": {
+      backgroundColor: "var(--forge-inset)",
+      color: "var(--forge-secondary)",
+    },
+    ".cm-panels.cm-panels-top": {
+      borderBottom: "1px solid var(--forge-border-strong)",
+    },
+    ".cm-panels.cm-panels-bottom": {
+      borderTop: "1px solid var(--forge-border-strong)",
+    },
+    ".cm-panel.cm-search": { fontFamily: "var(--font-jetbrains), monospace" },
+    ".cm-panel.cm-search input, .cm-panel.cm-search button": {
+      backgroundColor: "var(--forge-popover)",
+      border: "1px solid var(--forge-border-strong)",
+      borderRadius: "4px",
+      color: "var(--forge-secondary)",
+      backgroundImage: "none",
+    },
+    ".cm-panel.cm-search input:focus-visible": {
+      outline: "1px solid var(--forge-key)",
+    },
+    ".cm-panel.cm-search label": { color: "var(--forge-faint)" },
+    ".cm-panel.cm-search button[name=close]": {
+      color: "var(--forge-faint)",
+      backgroundColor: "transparent",
+      border: "none",
+    },
+    ".cm-searchMatch": { backgroundColor: "rgba(96,165,250,0.20)" },
+    ".cm-searchMatch-selected": { backgroundColor: "rgba(234,106,34,0.35)" },
+    ".cm-selectionMatch": { backgroundColor: "rgba(255,255,255,0.08)" },
   },
   { dark: true },
 );
@@ -93,12 +150,20 @@ export function YamlEditor({
   });
 
   useEffect(() => {
+    const language = yaml();
     const view = new EditorView({
       doc: initialValue,
       parent: containerRef.current!,
       extensions: [
         basicSetup,
-        yaml(),
+        language,
+        // Schema-derived key/snippet completion (M12); basicSetup's
+        // autocompletion picks sources up from language data.
+        language.language.data.of({
+          autocomplete: yamlSchemaCompletion(() => propsRef.current.schema),
+        }),
+        // Tab indents (snippet-field Tab still wins — it's Prec.highest).
+        keymap.of([indentWithTab]),
         lintGutter(),
         linter(
           (view) => {

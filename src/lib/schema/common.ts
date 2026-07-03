@@ -22,6 +22,22 @@ export const skillGroupSchema = z.strictObject({
   keywords: z.array(z.string().min(1)).min(1),
 });
 
+// Education is a record of facts, not tailorable accomplishments: it carries
+// string lists (no bullets, no ids, no provenance) guarded only by the system
+// prompt. Identical in source material and resumes, so defined once here.
+export const educationSchema = z.strictObject({
+  school: z.string().min(1),
+  degree: z.string().min(1).optional(),
+  location: z.string().min(1).optional(),
+  start: z.string().min(1).optional(),
+  end: z.string().min(1).optional(),
+  gpa: z.string().min(1).optional(),
+  honors: z.array(z.string().min(1)).default([]),
+  coursework: z.array(z.string().min(1)).default([]),
+  activities: z.array(z.string().min(1)).default([]),
+});
+
 export type Link = z.infer<typeof linkSchema>;
 export type Basics = z.infer<typeof basicsSchema>;
 export type SkillGroup = z.infer<typeof skillGroupSchema>;
+export type Education = z.infer<typeof educationSchema>;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { basicsSchema, skillGroupSchema } from "./common";
+import { basicsSchema, educationSchema, skillGroupSchema } from "./common";
 import { parseYaml, type YamlParseResult } from "./yaml";
 
 // Every source bullet has a stable id so tailored resumes can reference
@@ -15,19 +15,7 @@ export const sourceBulletSchema = z.strictObject({
   skills: z.array(z.string().min(1)).default([]),
 });
 
-// Education is a record of facts, not tailorable accomplishments: it carries
-// string lists (no bullets, no ids) guarded only by the system prompt.
-export const sourceEducationSchema = z.strictObject({
-  school: z.string().min(1),
-  degree: z.string().min(1).optional(),
-  location: z.string().min(1).optional(),
-  start: z.string().min(1).optional(),
-  end: z.string().min(1).optional(),
-  gpa: z.string().min(1).optional(),
-  honors: z.array(z.string().min(1)).default([]),
-  coursework: z.array(z.string().min(1)).default([]),
-  activities: z.array(z.string().min(1)).default([]),
-});
+export const sourceEducationSchema = educationSchema;
 
 // A role held at an org. Orgs hold positions (M11) so multi-role stints —
 // promotions, intern-to-hire — render the org once with stacked roles.
