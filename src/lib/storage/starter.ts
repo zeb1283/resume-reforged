@@ -5,7 +5,7 @@
  */
 export const STARTER_SOURCE_YAML = `# Source material: everything you have ever done.
 # Tailored resumes only ever select from here, so keep it exhaustive.
-# Sections: basics, education, work, projects, skills, extras.
+# Sections: basics, summary, education, work, projects, skills, extras.
 # Every bullet needs a unique lowercase-slug id — tailored resumes
 # reference it as provenance.
 
@@ -20,12 +20,13 @@ basics:
 
 work:
   - org: Example Corp
-    role: Software Engineer
-    start: 2023-01 # free-form strings; quote bare years ("2023")
-    bullets:
-      - id: example-corp-first-win
-        text: Describe one concrete accomplishment with a measurable result.
-        skills: [typescript]
+    positions: # one org, one or more roles (promotions stack here)
+      - role: Software Engineer
+        start: 2023-01 # free-form strings; quote bare years ("2023")
+        bullets:
+          - id: example-corp-first-win
+            text: Describe one concrete accomplishment with a measurable result.
+            skills: [typescript]
 
 skills:
   - name: Languages

@@ -16,6 +16,8 @@ export type ProvenanceReason =
 export interface ProvenanceFlag {
   section: BulletSection;
   entryIndex: number;
+  /** For `work` flags: index into the entry's `positions` array. */
+  positionIndex?: number;
   /** Human-readable entry heading for the UI (org — role, school, …). */
   entryLabel: string;
   bulletIndex: number;
@@ -26,7 +28,14 @@ export interface ProvenanceFlag {
 
 export function collectSourceBulletIds(source: SourceMaterial): Set<string> {
   const ids = new Set<string>();
-  for (const section of BULLET_SECTIONS) {
+  for (const entry of source.work) {
+    for (const position of entry.positions) {
+      for (const bullet of position.bullets) {
+        ids.add(bullet.id);
+      }
+    }
+  }
+  for (const section of ["projects", "extras"] as const) {
     for (const entry of source[section]) {
       for (const bullet of entry.bullets) {
         ids.add(bullet.id);
@@ -34,18 +43,6 @@ export function collectSourceBulletIds(source: SourceMaterial): Set<string> {
     }
   }
   return ids;
-}
-
-function entryLabel(section: BulletSection, entry: unknown): string {
-  const e = entry as Record<string, string | undefined>;
-  switch (section) {
-    case "work":
-      return `${e.org} — ${e.role}`;
-    case "projects":
-      return e.name ?? "";
-    case "extras":
-      return e.title ?? "";
-  }
 }
 
 /**
@@ -60,28 +57,62 @@ export function checkProvenance(
 ): ProvenanceFlag[] {
   const sourceIds = collectSourceBulletIds(source);
   const flags: ProvenanceFlag[] = [];
-  for (const section of BULLET_SECTIONS) {
-    resume[section].forEach((entry, entryIndex) => {
-      entry.bullets.forEach((bullet, bulletIndex) => {
-        const reason: ProvenanceReason | null =
-          bullet.sourceId === undefined
-            ? "missing-source-id"
-            : sourceIds.has(bullet.sourceId)
-              ? null
-              : "unknown-source-id";
-        if (reason !== null) {
-          flags.push({
-            section,
+
+  const checkBullet = (
+    bullet: Resume["projects"][number]["bullets"][number],
+    flag: Omit<ProvenanceFlag, "text" | "sourceId" | "reason" | "bulletIndex">,
+    bulletIndex: number,
+  ) => {
+    const reason: ProvenanceReason | null =
+      bullet.sourceId === undefined
+        ? "missing-source-id"
+        : sourceIds.has(bullet.sourceId)
+          ? null
+          : "unknown-source-id";
+    if (reason !== null) {
+      flags.push({
+        ...flag,
+        bulletIndex,
+        text: bullet.text,
+        sourceId: bullet.sourceId,
+        reason,
+      });
+    }
+  };
+
+  resume.work.forEach((entry, entryIndex) => {
+    entry.positions.forEach((position, positionIndex) => {
+      position.bullets.forEach((bullet, bulletIndex) => {
+        checkBullet(
+          bullet,
+          {
+            section: "work",
             entryIndex,
-            entryLabel: entryLabel(section, entry),
-            bulletIndex,
-            text: bullet.text,
-            sourceId: bullet.sourceId,
-            reason,
-          });
-        }
+            positionIndex,
+            entryLabel: `${entry.org} — ${position.role}`,
+          },
+          bulletIndex,
+        );
       });
     });
-  }
+  });
+  resume.projects.forEach((entry, entryIndex) => {
+    entry.bullets.forEach((bullet, bulletIndex) => {
+      checkBullet(
+        bullet,
+        { section: "projects", entryIndex, entryLabel: entry.name },
+        bulletIndex,
+      );
+    });
+  });
+  resume.extras.forEach((entry, entryIndex) => {
+    entry.bullets.forEach((bullet, bulletIndex) => {
+      checkBullet(
+        bullet,
+        { section: "extras", entryIndex, entryLabel: entry.title },
+        bulletIndex,
+      );
+    });
+  });
   return flags;
 }

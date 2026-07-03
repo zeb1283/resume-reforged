@@ -87,16 +87,44 @@
   }
 })
 
+// Tailored 2-3 line summary, directly under the header.
+#if "summary" in resume {
+  v(0.55em, weak: true)
+  text(size: 9.5pt, resume.summary)
+}
+
 // ----- Sections -----
 
+// A work entry renders its org once. A single-position org collapses to the
+// classic one-line heading; multiple positions stack under the org heading,
+// each role with its own dates and bullets.
 #if resume.work.len() > 0 {
   section("Experience", {
     for e in resume.work {
-      entry(
-        [#title-text[#e.role], #e.org#if "location" in e [ · #e.location]],
-        date-range(e),
-        bullets: e.bullets,
-      )
+      let positions = e.positions
+      if positions.len() == 1 {
+        let p = positions.first()
+        entry(
+          [#title-text[#p.role], #e.org#if "location" in e [ · #e.location]],
+          date-range(p),
+          bullets: p.bullets,
+        )
+      } else {
+        entry([#title-text[#e.org]#if "location" in e [ · #e.location]], none)
+        for p in positions {
+          v(0.45em, weak: true)
+          grid(
+            columns: (1fr, auto),
+            column-gutter: 1em,
+            [#text(weight: "semibold")[#p.role]],
+            align(top + right, text(size: 10pt, fill: muted, date-range(p))),
+          )
+          if p.bullets.len() > 0 {
+            v(0.45em, weak: true)
+            list(..p.bullets.map(b => [#b.text]))
+          }
+        }
+      }
     }
   })
 }
@@ -108,7 +136,7 @@
         else { title-text[#p.name] }
       entry(
         name,
-        none,
+        date-range(p),
         // Description renders on its own line, not inline with the title.
         details: if "description" in p { ([#emph(p.description)],) } else { () },
         bullets: p.bullets,

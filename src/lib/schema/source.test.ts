@@ -17,8 +17,11 @@ describe("sourceMaterialSchema", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.basics.name).toBe("Avery Chen");
+      expect(result.data.summary).toContain("Platform engineer");
       expect(result.data.work).toHaveLength(2);
-      expect(result.data.work[0].bullets[0].id).toBe("nw-k8s-migration");
+      expect(result.data.work[0].positions[0].bullets[0].id).toBe(
+        "nw-k8s-migration",
+      );
     }
   });
 
@@ -38,9 +41,13 @@ describe("sourceMaterialSchema", () => {
       work: [
         {
           org: "Acme",
-          role: "Engineer",
-          start: "2020-01",
-          bullets: [{ text: "Did things" }],
+          positions: [
+            {
+              role: "Engineer",
+              start: "2020-01",
+              bullets: [{ text: "Did things" }],
+            },
+          ],
         },
       ],
     });
@@ -48,6 +55,8 @@ describe("sourceMaterialSchema", () => {
     if (!result.success) {
       expect(result.error.issues[0].path).toEqual([
         "work",
+        0,
+        "positions",
         0,
         "bullets",
         0,
@@ -62,11 +71,23 @@ describe("sourceMaterialSchema", () => {
       work: [
         {
           org: "Acme",
-          role: "Engineer",
-          start: "2020-01",
-          bullets: [{ id: "Not A Slug!", text: "Did things" }],
+          positions: [
+            {
+              role: "Engineer",
+              start: "2020-01",
+              bullets: [{ id: "Not A Slug!", text: "Did things" }],
+            },
+          ],
         },
       ],
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it("requires at least one position on a work entry", () => {
+    const result = sourceMaterialSchema.safeParse({
+      ...minimalSource,
+      work: [{ org: "Acme", positions: [] }],
     });
     expect(result.success).toBe(false);
   });
@@ -77,9 +98,13 @@ describe("sourceMaterialSchema", () => {
       work: [
         {
           org: "Acme",
-          role: "Engineer",
-          start: "2020-01",
-          bullets: [{ id: "dup-id", text: "First" }],
+          positions: [
+            {
+              role: "Engineer",
+              start: "2020-01",
+              bullets: [{ id: "dup-id", text: "First" }],
+            },
+          ],
         },
       ],
       projects: [

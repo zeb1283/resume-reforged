@@ -18,9 +18,11 @@ school, and life experience — every accomplishment, every technology used, eve
 even somewhat familiar with. Sections include:
 
 - Basics (name, contact, links)
+- Summary (raw material the LLM tailors into a 2–3 line summary per job)
 - Education History
-- Work Experience
-- Project Experience
+- Work Experience (each organization holds one or more positions, so promotions and
+  role changes render the org once with stacked roles)
+- Project Experience (with optional start/end dates)
 - Skill Keywords
 - Extracurriculars/Hobbies
 

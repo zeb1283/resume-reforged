@@ -18,6 +18,7 @@ import {
   resumeExtraSchema,
   resumeProjectSchema,
   resumeSchema,
+  resumeWorkPositionSchema,
   resumeWorkSchema,
   type Resume,
   type ResumeMeta,
@@ -40,8 +41,10 @@ Hard rules (a violation makes the output worthless):
 - You may shorten or reorder a bullet's wording, but its facts must remain exactly the source bullet's facts.
 - You may omit anything; you may never add anything.
 - Keep \`basics\` exactly as in the source material (links irrelevant to the job may be omitted).
+- Work entries group an organization's positions: keep every position under its source organization with its role, dates, and location unchanged, and never move a bullet to a different position.
 - The skills section may only contain keywords that appear in the source material's skills or bullet tags.
 - Education entries are facts: carry school, degree, dates, GPA, and any honors, coursework, and activities verbatim from the source material; select among them but never invent them.
+- \`summary\`: only when the source material has a \`summary\`, you may include a 2-3 line summary rewritten for this job using only facts from the source material. If the source material has no summary, omit the field entirely.
 
 Selection guidance:
 - Target one printed page: prefer 3-5 bullets for recent, relevant roles and fewer or none for older or less relevant ones. Omit entire entries when they don't help.
@@ -86,7 +89,13 @@ const requiredEducationLists = {
 export const generationSchema = resumeSchema.omit({ meta: true }).extend({
   basics: basicsSchema.extend({ links: z.array(linkSchema) }),
   education: z.array(resumeEducationSchema.extend(requiredEducationLists)),
-  work: z.array(resumeWorkSchema.extend(requiredBullets)),
+  work: z.array(
+    resumeWorkSchema.extend({
+      // Plain array (no `.min(1)`) — minItems support varies across
+      // grammar-compiled provider schemas; an empty org is merely useless.
+      positions: z.array(resumeWorkPositionSchema.extend(requiredBullets)),
+    }),
+  ),
   projects: z.array(resumeProjectSchema.extend(requiredBullets)),
   skills: z.array(skillGroupSchema),
   extras: z.array(resumeExtraSchema.extend(requiredBullets)),
@@ -159,7 +168,8 @@ Hard rules (a violation makes the output worthless):
 - Keep \`basics\`, \`education\`, and \`meta\` as in the input resume.
 
 How to trim to one page:
-- Drop the least valuable content first: weaker bullets, then older or less relevant entries entirely.
+- Drop the least valuable content first: weaker bullets, then older or less relevant positions or entries entirely.
+- The \`summary\` may be tightened or dropped; never rewritten with new facts.
 - Prefer keeping bullets that match the job description's requirements and vocabulary.
 - Tighten the wording of bullets you keep so each is concise.
 - Keep entries in their existing order. Aim for 2-4 bullets on recent, relevant roles and fewer on older ones.`;

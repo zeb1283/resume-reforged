@@ -55,6 +55,35 @@ describe("renderResume", () => {
     expect(renderResume(fitted).exceedsOnePage).toBe(false);
   });
 
+  it("renders M11 additions: summary, stacked positions, project dates", () => {
+    const sample = fixture("resume.sample.yaml");
+    const resume: Resume = {
+      ...sample,
+      summary:
+        "Platform engineer with seven years across SRE and developer platforms.",
+      work: [
+        {
+          org: "Northwind Cloud",
+          location: "Austin, TX",
+          // Two roles at one org — exercises the stacked-positions branch.
+          positions: [
+            sample.work[0].positions[0],
+            { ...sample.work[1].positions[0], role: "Platform Engineer" },
+          ],
+        },
+      ],
+      projects: sample.projects.map((p) => ({
+        ...p,
+        start: "2021",
+        end: "2024",
+      })),
+    };
+    const { pdf, pageCount, warnings } = renderResume(resume);
+    expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(pageCount).toBe(1);
+    expect(warnings).toEqual([]);
+  });
+
   it("renders a minimal resume (basics only)", () => {
     if (!minimalResume.ok) throw new Error("minimal resume invalid");
     const { pdf, pageCount } = renderResume(minimalResume.data);
@@ -72,18 +101,32 @@ describe("renderResume", () => {
         links: [],
       },
       education: [],
+      summary: hostile,
       work: [
         {
           org: hostile,
-          role: hostile,
-          start: "2020-01",
-          bullets: [{ text: hostile, sourceId: "x-1" }],
+          location: hostile,
+          positions: [
+            {
+              role: hostile,
+              start: "2020-01",
+              bullets: [{ text: hostile, sourceId: "x-1" }],
+            },
+            {
+              role: hostile,
+              start: hostile,
+              end: hostile,
+              bullets: [{ text: hostile }],
+            },
+          ],
         },
       ],
       projects: [
         {
           name: hostile,
           description: hostile,
+          start: hostile,
+          end: hostile,
           bullets: [{ text: hostile }],
         },
       ],

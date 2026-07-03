@@ -23,64 +23,68 @@ basics:
 
 work:
   - org: Northwind Cloud
-    role: Senior Platform Engineer
     location: Austin, TX
-    start: 2022-03
-    bullets:
-      - text: Led the migration of more than 40 production services from a hand-rolled VM deployment system onto Kubernetes, coordinating across six product teams and cutting the median deploy time from 45 minutes to under 6 minutes while eliminating an entire class of configuration-drift incidents
-        sourceId: nw-k8s-migration
-      - text: Designed and built an internal developer platform on Backstage, including golden-path templates for new services, self-service database provisioning, and integrated cost dashboards, adopted by 9 product teams within the first quarter of availability
-        sourceId: nw-idp-backstage
-      - text: Reduced overall cloud spend by 28% year over year through systematic right-sizing of over-provisioned workloads, migration of fault-tolerant batch jobs to spot instances, and negotiation of committed-use discounts with two cloud vendors
-        sourceId: nw-cost-cuts
-      - text: Introduced progressive delivery with automated canary analysis for the 15 highest-traffic services, catching three would-be Sev-1 regressions in canary before they reached more than 5% of customers
-        sourceId: nw-canary
-      - text: Mentored four junior engineers through their first on-call rotations and led a weekly infrastructure guild that grew to 30 regular attendees across the engineering organization
-        sourceId: nw-mentoring
-      - text: Authored the company-wide incident response runbook framework and ran quarterly game days, improving mean time to mitigation across all teams by roughly 40%
-        sourceId: nw-runbooks
+    positions:
+      - role: Senior Platform Engineer
+        start: 2022-03
+        bullets:
+          - text: Led the migration of more than 40 production services from a hand-rolled VM deployment system onto Kubernetes, coordinating across six product teams and cutting the median deploy time from 45 minutes to under 6 minutes while eliminating an entire class of configuration-drift incidents
+            sourceId: nw-k8s-migration
+          - text: Designed and built an internal developer platform on Backstage, including golden-path templates for new services, self-service database provisioning, and integrated cost dashboards, adopted by 9 product teams within the first quarter of availability
+            sourceId: nw-idp-backstage
+          - text: Reduced overall cloud spend by 28% year over year through systematic right-sizing of over-provisioned workloads, migration of fault-tolerant batch jobs to spot instances, and negotiation of committed-use discounts with two cloud vendors
+            sourceId: nw-cost-cuts
+          - text: Introduced progressive delivery with automated canary analysis for the 15 highest-traffic services, catching three would-be Sev-1 regressions in canary before they reached more than 5% of customers
+            sourceId: nw-canary
+          - text: Mentored four junior engineers through their first on-call rotations and led a weekly infrastructure guild that grew to 30 regular attendees across the engineering organization
+            sourceId: nw-mentoring
+          - text: Authored the company-wide incident response runbook framework and ran quarterly game days, improving mean time to mitigation across all teams by roughly 40%
+            sourceId: nw-runbooks
   - org: Fabrikam Systems
-    role: Site Reliability Engineer
     location: Remote
-    start: 2019-06
-    end: 2022-02
-    bullets:
-      - text: Designed the on-call rotation, error budgets, and SLO dashboards for a 60-engineer organization, reducing page volume by 60% year over year while improving customer-facing availability from 99.5% to 99.95%
-        sourceId: fb-slo-dashboards
-      - text: Automated database failover drills against the production PostgreSQL fleet, taking realistic recovery time from over 30 minutes of manual procedure to under 4 minutes of supervised automation
-        sourceId: fb-failover-drills
-      - text: Wrote and maintained the Terraform module library used by 12 teams to provision standardized VPCs, IAM boundaries, and Kubernetes clusters, with policy-as-code checks enforced in CI
-        sourceId: fb-terraform-modules
-      - text: Built a chaos-engineering harness that injected latency, packet loss, and dependency failures into staging weekly, surfacing 25 latent reliability bugs in its first six months
-        sourceId: fb-chaos
-      - text: Migrated centralized logging from a self-managed Elasticsearch cluster to a managed service, cutting log query p95 latency from 40 seconds to 3 seconds and on-call burden by one full rotation slot
-        sourceId: fb-logging
+    positions:
+      - role: Site Reliability Engineer
+        start: 2019-06
+        end: 2022-02
+        bullets:
+          - text: Designed the on-call rotation, error budgets, and SLO dashboards for a 60-engineer organization, reducing page volume by 60% year over year while improving customer-facing availability from 99.5% to 99.95%
+            sourceId: fb-slo-dashboards
+          - text: Automated database failover drills against the production PostgreSQL fleet, taking realistic recovery time from over 30 minutes of manual procedure to under 4 minutes of supervised automation
+            sourceId: fb-failover-drills
+          - text: Wrote and maintained the Terraform module library used by 12 teams to provision standardized VPCs, IAM boundaries, and Kubernetes clusters, with policy-as-code checks enforced in CI
+            sourceId: fb-terraform-modules
+          - text: Built a chaos-engineering harness that injected latency, packet loss, and dependency failures into staging weekly, surfacing 25 latent reliability bugs in its first six months
+            sourceId: fb-chaos
+          - text: Migrated centralized logging from a self-managed Elasticsearch cluster to a managed service, cutting log query p95 latency from 40 seconds to 3 seconds and on-call burden by one full rotation slot
+            sourceId: fb-logging
   - org: Contoso Retail
-    role: DevOps Engineer
     location: Dallas, TX
-    start: 2017-08
-    end: 2019-05
-    bullets:
-      - text: Containerized the legacy point-of-sale backend, a 500k-line Java monolith, and moved it from quarterly big-bang releases to weekly automated deployments with zero-downtime rollouts
-        sourceId: ct-containerization
-      - text: Stood up the company's first CI/CD pipelines in Jenkins and later GitLab CI, bringing average time from merge to production from two weeks down to one day
-        sourceId: ct-cicd
-      - text: Implemented blue-green deployments for the e-commerce checkout path, eliminating the maintenance windows that had previously cost an estimated $200k in sales per quarter
-        sourceId: ct-bluegreen
-      - text: Built Prometheus-based monitoring to replace a patchwork of Nagios checks, covering 200+ hosts and reducing false-positive alerts by 80%
-        sourceId: ct-monitoring
+    positions:
+      - role: DevOps Engineer
+        start: 2017-08
+        end: 2019-05
+        bullets:
+          - text: Containerized the legacy point-of-sale backend, a 500k-line Java monolith, and moved it from quarterly big-bang releases to weekly automated deployments with zero-downtime rollouts
+            sourceId: ct-containerization
+          - text: Stood up the company's first CI/CD pipelines in Jenkins and later GitLab CI, bringing average time from merge to production from two weeks down to one day
+            sourceId: ct-cicd
+          - text: Implemented blue-green deployments for the e-commerce checkout path, eliminating the maintenance windows that had previously cost an estimated $200k in sales per quarter
+            sourceId: ct-bluegreen
+          - text: Built Prometheus-based monitoring to replace a patchwork of Nagios checks, covering 200+ hosts and reducing false-positive alerts by 80%
+            sourceId: ct-monitoring
   - org: Initech
-    role: Systems Administrator
     location: Dallas, TX
-    start: 2015-06
-    end: 2017-07
-    bullets:
-      - text: Administered a fleet of 150 Linux servers across two datacenters, scripting away repetitive maintenance with Python and Ansible until manual toil dropped below two hours per week
-        sourceId: it-fleet
-      - text: Led the migration from physical servers to a VMware virtualization cluster, consolidating 80 machines onto 12 hosts and cutting the hardware refresh budget in half
-        sourceId: it-vmware
-      - text: Designed and rehearsed the disaster-recovery plan that was later executed for real during a datacenter flood, restoring all tier-1 services within the four-hour objective
-        sourceId: it-dr
+    positions:
+      - role: Systems Administrator
+        start: 2015-06
+        end: 2017-07
+        bullets:
+          - text: Administered a fleet of 150 Linux servers across two datacenters, scripting away repetitive maintenance with Python and Ansible until manual toil dropped below two hours per week
+            sourceId: it-fleet
+          - text: Led the migration from physical servers to a VMware virtualization cluster, consolidating 80 machines onto 12 hosts and cutting the hardware refresh budget in half
+            sourceId: it-vmware
+          - text: Designed and rehearsed the disaster-recovery plan that was later executed for real during a datacenter flood, restoring all tier-1 services within the four-hour objective
+            sourceId: it-dr
 
 projects:
   - name: kubelint

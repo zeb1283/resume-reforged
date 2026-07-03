@@ -26,8 +26,11 @@ type PanelState =
 interface PartialEntry {
   bullets?: unknown[];
 }
+interface PartialWorkEntry {
+  positions?: PartialEntry[];
+}
 interface PartialResume {
-  work?: PartialEntry[];
+  work?: PartialWorkEntry[];
   projects?: PartialEntry[];
   extras?: PartialEntry[];
 }
@@ -38,7 +41,12 @@ function countProgress(object: PartialResume): {
 } {
   let bullets = 0;
   let entries = 0;
-  for (const section of [object.work, object.projects, object.extras]) {
+  const workPositions = Array.isArray(object.work)
+    ? object.work.flatMap((entry) =>
+        Array.isArray(entry?.positions) ? entry.positions : [],
+      )
+    : [];
+  for (const section of [workPositions, object.projects, object.extras]) {
     if (!Array.isArray(section)) continue;
     entries += section.length;
     for (const entry of section) {

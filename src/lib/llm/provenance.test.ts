@@ -43,12 +43,13 @@ describe("checkProvenance", () => {
 
   it("flags a bullet with an invented sourceId", () => {
     const resume = structuredClone(sampleResume);
-    resume.work[0].bullets[0].sourceId = "totally-invented";
+    resume.work[0].positions[0].bullets[0].sourceId = "totally-invented";
     const flags = checkProvenance(resume, source);
     expect(flags).toHaveLength(1);
     expect(flags[0]).toMatchObject({
       section: "work",
       entryIndex: 0,
+      positionIndex: 0,
       bulletIndex: 0,
       sourceId: "totally-invented",
       reason: "unknown-source-id",
@@ -57,12 +58,13 @@ describe("checkProvenance", () => {
 
   it("flags a bullet with no sourceId at all", () => {
     const resume = structuredClone(sampleResume);
-    delete resume.work[0].bullets[1].sourceId;
+    delete resume.work[0].positions[0].bullets[1].sourceId;
     const flags = checkProvenance(resume, source);
     expect(flags).toHaveLength(1);
     expect(flags[0]).toMatchObject({
       section: "work",
       entryIndex: 0,
+      positionIndex: 0,
       bulletIndex: 1,
       reason: "missing-source-id",
     });
@@ -71,10 +73,13 @@ describe("checkProvenance", () => {
 
   it("labels flagged entries readably per section", () => {
     const resume = structuredClone(sampleResume);
-    for (const section of ["work", "projects"] as const) {
-      for (const entry of resume[section]) {
-        for (const bullet of entry.bullets) delete bullet.sourceId;
+    for (const entry of resume.work) {
+      for (const position of entry.positions) {
+        for (const bullet of position.bullets) delete bullet.sourceId;
       }
+    }
+    for (const entry of resume.projects) {
+      for (const bullet of entry.bullets) delete bullet.sourceId;
     }
     const flags = checkProvenance(resume, source);
     const labels = new Set(flags.map((f) => f.entryLabel));
@@ -84,7 +89,7 @@ describe("checkProvenance", () => {
 
   it("flags every offending bullet, not just the first", () => {
     const resume = structuredClone(sampleResume);
-    delete resume.work[0].bullets[0].sourceId;
+    delete resume.work[0].positions[0].bullets[0].sourceId;
     resume.projects[0].bullets[0].sourceId = "nope";
     const flags = checkProvenance(resume, source);
     expect(flags.map((f) => f.reason).sort()).toEqual([

@@ -29,19 +29,27 @@ export const sourceEducationSchema = z.strictObject({
   activities: z.array(z.string().min(1)).default([]),
 });
 
-export const sourceWorkSchema = z.strictObject({
-  org: z.string().min(1),
+// A role held at an org. Orgs hold positions (M11) so multi-role stints —
+// promotions, intern-to-hire — render the org once with stacked roles.
+export const sourcePositionSchema = z.strictObject({
   role: z.string().min(1),
-  location: z.string().min(1).optional(),
   start: z.string().min(1),
   end: z.string().min(1).optional(), // omitted = present
   bullets: z.array(sourceBulletSchema).default([]),
+});
+
+export const sourceWorkSchema = z.strictObject({
+  org: z.string().min(1),
+  location: z.string().min(1).optional(),
+  positions: z.array(sourcePositionSchema).min(1),
 });
 
 export const sourceProjectSchema = z.strictObject({
   name: z.string().min(1),
   url: z.url().optional(),
   description: z.string().min(1).optional(),
+  start: z.string().min(1).optional(),
+  end: z.string().min(1).optional(),
   bullets: z.array(sourceBulletSchema).default([]),
 });
 
@@ -51,11 +59,12 @@ export const sourceExtraSchema = z.strictObject({
   bullets: z.array(sourceBulletSchema).default([]),
 });
 
-const BULLET_SECTIONS = ["work", "projects", "extras"] as const;
-
 export const sourceMaterialSchema = z
   .strictObject({
     basics: basicsSchema,
+    // Raw material for the tailored resume summary — the LLM rewrites it per
+    // job, prompt-guarded like education (no bullet provenance).
+    summary: z.string().min(1).optional(),
     education: z.array(sourceEducationSchema).default([]),
     work: z.array(sourceWorkSchema).default([]),
     projects: z.array(sourceProjectSchema).default([]),
@@ -64,20 +73,37 @@ export const sourceMaterialSchema = z
   })
   .superRefine((source, ctx) => {
     const seen = new Map<string, string>();
-    for (const section of BULLET_SECTIONS) {
+    const check = (bullet: SourceBullet, path: (string | number)[]) => {
+      const firstUse = seen.get(bullet.id);
+      if (firstUse !== undefined) {
+        ctx.addIssue({
+          code: "custom",
+          message: `duplicate bullet id "${bullet.id}" (first used at ${firstUse})`,
+          path,
+        });
+      } else {
+        seen.set(bullet.id, path.join("."));
+      }
+    };
+    source.work.forEach((entry, entryIndex) => {
+      entry.positions.forEach((position, positionIndex) => {
+        position.bullets.forEach((bullet, bulletIndex) => {
+          check(bullet, [
+            "work",
+            entryIndex,
+            "positions",
+            positionIndex,
+            "bullets",
+            bulletIndex,
+            "id",
+          ]);
+        });
+      });
+    });
+    for (const section of ["projects", "extras"] as const) {
       source[section].forEach((entry, entryIndex) => {
         entry.bullets.forEach((bullet, bulletIndex) => {
-          const path = [section, entryIndex, "bullets", bulletIndex, "id"];
-          const firstUse = seen.get(bullet.id);
-          if (firstUse !== undefined) {
-            ctx.addIssue({
-              code: "custom",
-              message: `duplicate bullet id "${bullet.id}" (first used at ${firstUse})`,
-              path,
-            });
-          } else {
-            seen.set(bullet.id, path.join("."));
-          }
+          check(bullet, [section, entryIndex, "bullets", bulletIndex, "id"]);
         });
       });
     }

@@ -23,19 +23,27 @@ export const resumeEducationSchema = z.strictObject({
   activities: z.array(z.string().min(1)).default([]),
 });
 
-export const resumeWorkSchema = z.strictObject({
-  org: z.string().min(1),
+// A role held at an org. Orgs hold positions (M11) so multi-role stints —
+// promotions, intern-to-hire — render the org once with stacked roles.
+export const resumeWorkPositionSchema = z.strictObject({
   role: z.string().min(1),
-  location: z.string().min(1).optional(),
   start: z.string().min(1),
   end: z.string().min(1).optional(), // omitted = present
   bullets: z.array(resumeBulletSchema).default([]),
+});
+
+export const resumeWorkSchema = z.strictObject({
+  org: z.string().min(1),
+  location: z.string().min(1).optional(),
+  positions: z.array(resumeWorkPositionSchema).min(1),
 });
 
 export const resumeProjectSchema = z.strictObject({
   name: z.string().min(1),
   url: z.url().optional(),
   description: z.string().min(1).optional(),
+  start: z.string().min(1).optional(),
+  end: z.string().min(1).optional(),
   bullets: z.array(resumeBulletSchema).default([]),
 });
 
@@ -70,6 +78,9 @@ export const resumeMetaSchema = z.strictObject({
 export const resumeSchema = z.strictObject({
   meta: resumeMetaSchema.optional(),
   basics: basicsSchema,
+  // Tailored per job by the LLM from the source material's raw summary;
+  // prompt-guarded like education (no bullet provenance). 2-3 lines.
+  summary: z.string().min(1).optional(),
   education: z.array(resumeEducationSchema).default([]),
   work: z.array(resumeWorkSchema).default([]),
   projects: z.array(resumeProjectSchema).default([]),

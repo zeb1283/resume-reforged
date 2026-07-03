@@ -11,11 +11,13 @@ describe("resumeSchema", () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.data.meta?.group).toBe("platform-engineer");
-      expect(result.data.work[0].bullets[0].sourceId).toBe("nw-k8s-migration");
+      expect(result.data.work[0].positions[0].bullets[0].sourceId).toBe(
+        "nw-k8s-migration",
+      );
       // Every bullet in the sample is traceable to source material.
       // (Education carries no bullets — it holds factual string lists.)
       const allBullets = [
-        ...result.data.work,
+        ...result.data.work.flatMap((entry) => entry.positions),
         ...result.data.projects,
         ...result.data.extras,
       ].flatMap((entry) => entry.bullets);
@@ -30,7 +32,9 @@ describe("resumeSchema", () => {
     if (result.ok) {
       // Sanity-check that it really is oversized relative to the sample.
       expect(result.data.work.length).toBeGreaterThanOrEqual(4);
-      const bulletCount = result.data.work.flatMap((w) => w.bullets).length;
+      const bulletCount = result.data.work
+        .flatMap((w) => w.positions)
+        .flatMap((p) => p.bullets).length;
       expect(bulletCount).toBeGreaterThanOrEqual(15);
     }
   });
@@ -41,15 +45,34 @@ describe("resumeSchema", () => {
       work: [
         {
           org: "Acme",
-          role: "Engineer",
-          start: "2020-01",
-          bullets: [{ text: "Hand-written bullet" }],
+          positions: [
+            {
+              role: "Engineer",
+              start: "2020-01",
+              bullets: [{ text: "Hand-written bullet" }],
+            },
+          ],
         },
       ],
     });
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.work[0].bullets[0].sourceId).toBeUndefined();
+      expect(
+        result.data.work[0].positions[0].bullets[0].sourceId,
+      ).toBeUndefined();
+    }
+  });
+
+  it("accepts a tailored summary and project dates", () => {
+    const result = resumeSchema.safeParse({
+      basics: { name: "Avery Chen" },
+      summary: "Platform engineer focused on developer experience.",
+      projects: [{ name: "kubelint", start: "2023", end: "2024" }],
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.summary).toContain("Platform engineer");
+      expect(result.data.projects[0].start).toBe("2023");
     }
   });
 
@@ -72,9 +95,13 @@ describe("resumeSchema", () => {
       work: [
         {
           org: "Acme",
-          role: "Engineer",
-          start: "2020-01",
-          bullets: [{ id: "some-id", text: "Bullet" }],
+          positions: [
+            {
+              role: "Engineer",
+              start: "2020-01",
+              bullets: [{ id: "some-id", text: "Bullet" }],
+            },
+          ],
         },
       ],
     });

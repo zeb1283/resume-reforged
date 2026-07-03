@@ -41,16 +41,20 @@ const goodResume = {
   work: [
     {
       org: "Northwind Cloud",
-      role: "Senior Platform Engineer",
-      start: "2022-03",
-      bullets: [
+      positions: [
         {
-          text: "Led migration of 40+ services to Kubernetes",
-          sourceId: "nw-k8s-migration",
-        },
-        {
-          text: "Cut cloud spend 28% via right-sizing and spot instances",
-          sourceId: "nw-cost-cuts",
+          role: "Senior Platform Engineer",
+          start: "2022-03",
+          bullets: [
+            {
+              text: "Led migration of 40+ services to Kubernetes",
+              sourceId: "nw-k8s-migration",
+            },
+            {
+              text: "Cut cloud spend 28% via right-sizing and spot instances",
+              sourceId: "nw-cost-cuts",
+            },
+          ],
         },
       ],
     },
@@ -108,7 +112,7 @@ describe("tailorResume", () => {
 
   it("flags an invented bullet from the model instead of failing", async () => {
     const embellished = structuredClone(goodResume);
-    embellished.work[0].bullets.push({
+    embellished.work[0].positions[0].bullets.push({
       text: "Single-handedly rescued the company from bankruptcy",
       sourceId: "heroic-invention",
     });
@@ -129,7 +133,7 @@ describe("tailorResume", () => {
   it("flags a bullet the model emitted without a sourceId", async () => {
     const unsourced = structuredClone(goodResume);
     const bullets: Array<{ text: string; sourceId?: string }> =
-      unsourced.work[0].bullets;
+      unsourced.work[0].positions[0].bullets;
     bullets.push({ text: "Improved reliability significantly" });
     const result = await tailorResume({
       model: mockModel(unsourced),
@@ -222,7 +226,7 @@ describe("tailorResume", () => {
 
     const result = await handle.result;
     expect(result.resume.meta).toEqual(meta);
-    expect(result.resume.work[0].bullets).toHaveLength(2);
+    expect(result.resume.work[0].positions[0].bullets).toHaveLength(2);
     expect(result.provenance).toEqual([]);
   });
 
@@ -283,6 +287,8 @@ describe("tailorResume", () => {
     expect(TAILORING_SYSTEM_PROMPT).toContain(
       "You may omit anything; you may never add anything.",
     );
+    // M11: the summary is prompt-guarded — only from source material.
+    expect(TAILORING_SYSTEM_PROMPT).toContain("\`summary\`");
   });
 });
 
@@ -301,18 +307,22 @@ describe("trimResumeToFit", () => {
     work: [
       {
         org: "Northwind Cloud",
-        role: "Senior Platform Engineer",
-        start: "2022-03",
-        bullets: [
+        positions: [
           {
-            text: "Led migration of 40+ services to Kubernetes",
-            sourceId: "nw-k8s-migration",
+            role: "Senior Platform Engineer",
+            start: "2022-03",
+            bullets: [
+              {
+                text: "Led migration of 40+ services to Kubernetes",
+                sourceId: "nw-k8s-migration",
+              },
+              {
+                text: "Built an internal developer platform on Backstage",
+                sourceId: "nw-idp-backstage",
+              },
+              { text: "Cut cloud spend 28%", sourceId: "nw-cost-cuts" },
+            ],
           },
-          {
-            text: "Built an internal developer platform on Backstage",
-            sourceId: "nw-idp-backstage",
-          },
-          { text: "Cut cloud spend 28%", sourceId: "nw-cost-cuts" },
         ],
       },
     ],
@@ -329,16 +339,20 @@ describe("trimResumeToFit", () => {
     work: [
       {
         org: "Northwind Cloud",
-        role: "Senior Platform Engineer",
-        start: "2022-03",
-        bullets: [
+        positions: [
           {
-            text: "Migrated 40+ services to Kubernetes",
-            sourceId: "nw-k8s-migration",
-          },
-          {
-            text: "Cut cloud spend 28% via right-sizing and spot",
-            sourceId: "nw-cost-cuts",
+            role: "Senior Platform Engineer",
+            start: "2022-03",
+            bullets: [
+              {
+                text: "Migrated 40+ services to Kubernetes",
+                sourceId: "nw-k8s-migration",
+              },
+              {
+                text: "Cut cloud spend 28% via right-sizing and spot",
+                sourceId: "nw-cost-cuts",
+              },
+            ],
           },
         ],
       },
@@ -354,7 +368,7 @@ describe("trimResumeToFit", () => {
       jobDescription: "platform engineer",
       pageCount: 2,
     });
-    expect(result.resume.work[0].bullets).toHaveLength(2);
+    expect(result.resume.work[0].positions[0].bullets).toHaveLength(2);
     // Linkage and the style nudge ride through unchanged.
     expect(result.resume.meta).toEqual(longResume.meta);
     expect(result.provenance).toEqual([]);
@@ -364,7 +378,7 @@ describe("trimResumeToFit", () => {
 
   it("flags an invented bullet the trim pass may have introduced", async () => {
     const embellished = structuredClone(trimmed);
-    embellished.work[0].bullets.push({
+    embellished.work[0].positions[0].bullets.push({
       text: "Invented heroics",
       sourceId: "not-a-real-id",
     });

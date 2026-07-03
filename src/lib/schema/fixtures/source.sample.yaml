@@ -22,35 +22,41 @@ education:
       - Distributed Systems
       - Databases
 
+# Raw summary material — the LLM rewrites this per job (like education, it is
+# prompt-guarded, not provenance-tracked).
+summary: Platform engineer with seven years across SRE, developer platforms, and cloud cost work; led a 40-service Kubernetes migration and built a Backstage IDP.
+
 work:
   - org: Northwind Cloud
-    role: Senior Platform Engineer
     location: Austin, TX
-    start: 2022-03
-    bullets:
-      - id: nw-k8s-migration
-        text: Led migration of 40+ services to Kubernetes, cutting median deploy time from 45 to 6 minutes
-        skills: [Kubernetes, CI/CD]
-      - id: nw-idp-backstage
-        text: Built an internal developer platform on Backstage adopted by 9 product teams
-        skills: [Backstage, TypeScript]
-      - id: nw-cost-cuts
-        text: Cut cloud spend 28% via right-sizing and spot instances
-        skills: [AWS, FinOps]
+    positions:
+      - role: Senior Platform Engineer
+        start: 2022-03
+        bullets:
+          - id: nw-k8s-migration
+            text: Led migration of 40+ services to Kubernetes, cutting median deploy time from 45 to 6 minutes
+            skills: [Kubernetes, CI/CD]
+          - id: nw-idp-backstage
+            text: Built an internal developer platform on Backstage adopted by 9 product teams
+            skills: [Backstage, TypeScript]
+          - id: nw-cost-cuts
+            text: Cut cloud spend 28% via right-sizing and spot instances
+            skills: [AWS, FinOps]
   - org: Fabrikam Systems
-    role: Site Reliability Engineer
-    start: 2019-06
-    end: 2022-02
-    bullets:
-      - id: fb-slo-dashboards
-        text: Designed SLO dashboards and on-call rotation, reducing page volume 60%
-        skills: [Prometheus, Grafana]
-      - id: fb-failover-drills
-        text: Automated database failover drills, taking recovery time from 30 minutes to under 4
-        skills: [PostgreSQL, Automation]
-      - id: fb-terraform-modules
-        text: Wrote Terraform modules used by 12 teams for standardized VPCs
-        skills: [Terraform, AWS]
+    positions:
+      - role: Site Reliability Engineer
+        start: 2019-06
+        end: 2022-02
+        bullets:
+          - id: fb-slo-dashboards
+            text: Designed SLO dashboards and on-call rotation, reducing page volume 60%
+            skills: [Prometheus, Grafana]
+          - id: fb-failover-drills
+            text: Automated database failover drills, taking recovery time from 30 minutes to under 4
+            skills: [PostgreSQL, Automation]
+          - id: fb-terraform-modules
+            text: Wrote Terraform modules used by 12 teams for standardized VPCs
+            skills: [Terraform, AWS]
 
 projects:
   - name: kubelint
