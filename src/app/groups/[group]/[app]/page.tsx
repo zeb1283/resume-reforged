@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteApplicationButton } from "@/components/delete-controls";
+import { StatusSelect } from "@/components/status-select";
 import { Button } from "@/components/ui/button";
-import { StatusPill } from "@/components/forge";
 import { PROVIDER_LIST, pickDefaultSelection } from "@/lib/llm/models";
 import { checkProvenance, type ProvenanceFlag } from "@/lib/llm/provenance";
 import { parseResume } from "@/lib/schema/resume";
@@ -73,7 +73,11 @@ export default async function ApplicationPage({
             <h1 className="text-forge-heading text-xl font-semibold tracking-[-0.01em]">
               {application.company} — {application.title}
             </h1>
-            <StatusPill status={application.status} />
+            <StatusSelect
+              groupSlug={group.slug}
+              appSlug={application.slug}
+              status={application.status}
+            />
             <div className="ml-auto">
               <DeleteApplicationButton
                 groupSlug={group.slug}

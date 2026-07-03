@@ -1,3 +1,4 @@
+import type { ApplicationStatus } from "@/lib/schema/application";
 import type {
   DefaultModel,
   ProviderId,
@@ -174,6 +175,6 @@ export interface Storage {
   setApplicationStatus(
     groupSlug: string,
     appSlug: string,
-    status: string,
+    status: ApplicationStatus,
   ): Promise<ApplicationMeta>;
 }

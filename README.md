@@ -84,7 +84,9 @@ company, job title, and pasted job description, then either starts a new role gr
 branches from an existing group — if the group already has a base resume, the new
 application starts from a copy of it. Each group page shows its applications and base
 resume; each application page shows the stored job description and the current tailored
-resume.
+resume. A **By group / By status** toggle at the top of the dashboard switches between the
+group listing and a pipeline board that buckets every application across all groups by its
+status.
 
 You can also delete things. **Delete** on an application (dashboard row, group page row, or
 the application page itself) removes that application and everything under it — its
@@ -125,6 +127,13 @@ warning so you can trim and finalize again (each finalize is tied to its revisio
 it, **Update group base from this resume** promotes the application's resume to be the
 group's base — the starting point for the group's next application — with the previous base
 kept in the base's revision history.
+
+**Tracking applications.** Every application carries a status through the pipeline
+`draft → finalized → applied → interviewing → offer → rejected`. Finalizing sets it to
+**finalized** automatically; you advance the rest yourself from the status dropdown — either
+in the header of the application page or inline on the dashboard's **By status** board, which
+re-buckets the application as soon as you change it. Status is saved immediately and shown as
+a colored badge wherever applications are listed.
 
 Other commands:
 
@@ -181,9 +190,11 @@ The local v1 is feature-complete end to end: maintain your source material, crea
 groups and applications (start a new group or branch from an existing base), tailor a resume
 from your source material with the provider/model of your choice (anti-embellishment pipeline
 with provenance checking and streaming generation), edit any document in a validating YAML
-editor with live PDF preview and full revision history (view/restore), and finalize to a
-revision-locked one-page PDF or promote a resume to the group's base. Everything runs locally
-with the "Forge" dark UI, and PDF is the only output format.
+editor with live PDF preview and full revision history (view/restore), finalize to a
+revision-locked one-page PDF or promote a resume to the group's base, fit an overflowing
+resume back to one page (no-AI auto-fit or an LLM trim pass), and track each application's
+status through a pipeline with a by-status dashboard board. Everything runs locally with the
+"Forge" dark UI, and PDF is the only output format.
 
 The one deferred item is optional in-app **git sync** (auto-committing the data directory on
 every save) — until then, the data dir is plain files you can version-control yourself. App-

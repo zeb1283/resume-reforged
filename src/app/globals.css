@@ -71,6 +71,13 @@
   --color-forge-green: var(--forge-green);
   --color-forge-green-bar: var(--forge-green-bar);
   --color-forge-blue: var(--forge-blue);
+  --color-forge-blue-tint: var(--forge-blue-tint);
+  --color-forge-border-blue: var(--forge-border-blue);
+  --color-forge-purple-tint: var(--forge-purple-tint);
+  --color-forge-border-purple: var(--forge-border-purple);
+  --color-forge-red: var(--forge-red);
+  --color-forge-red-tint: var(--forge-red-tint);
+  --color-forge-border-red: var(--forge-border-red);
   --color-forge-string: var(--forge-string);
   --color-forge-date: var(--forge-date);
 
@@ -157,6 +164,13 @@
   --forge-green: #8fd6a4;
   --forge-green-bar: #3f7a52;
   --forge-blue: #8fbcd6;
+  --forge-blue-tint: #16202b;
+  --forge-border-blue: #2f4358;
+  --forge-purple-tint: #1e1830;
+  --forge-border-purple: #3d3357;
+  --forge-red: #e0796a;
+  --forge-red-tint: #2a1716;
+  --forge-border-red: #5a322c;
   --forge-string: #e3deda;
   --forge-date: #cdb2ff;
   --forge-scrim: rgba(8, 7, 9, 0.55);

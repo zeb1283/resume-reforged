@@ -4,6 +4,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { openDb, type Db } from "@/lib/db/client";
 import { applications, groups } from "@/lib/db/schema";
 import { revisions } from "@/lib/db/schema";
+import type { ApplicationStatus } from "@/lib/schema/application";
 import { parseResume } from "@/lib/schema/resume";
 import {
   DEFAULT_SETTINGS,
@@ -451,7 +452,7 @@ export class LocalStorage implements Storage {
   async setApplicationStatus(
     groupSlug: string,
     appSlug: string,
-    status: string,
+    status: ApplicationStatus,
   ): Promise<ApplicationMeta> {
     const application = await this.requireApplication(groupSlug, appSlug);
     const updatedAt = new Date();

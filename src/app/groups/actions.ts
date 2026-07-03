@@ -1,6 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {
+  type ApplicationStatus,
+  applicationStatusSchema,
+} from "@/lib/schema/application";
 import { getStorage } from "@/lib/storage";
 
 export type CreateGroupResult =
@@ -8,6 +12,10 @@ export type CreateGroupResult =
   | { ok: false; error: string };
 
 export type DeleteResult = { ok: true } | { ok: false; error: string };
+
+export type SetStatusResult =
+  | { ok: true; status: ApplicationStatus }
+  | { ok: false; error: string };
 
 export async function createGroupAction(
   name: string,
@@ -58,6 +66,31 @@ export async function deleteApplicationAction(
         error instanceof Error
           ? error.message
           : "Could not delete the application.",
+    };
+  }
+}
+
+export async function setApplicationStatusAction(
+  groupSlug: string,
+  appSlug: string,
+  status: string,
+): Promise<SetStatusResult> {
+  const parsed = applicationStatusSchema.safeParse(status);
+  if (!parsed.success) {
+    return { ok: false, error: `Unknown status “${status}”.` };
+  }
+  const storage = await getStorage();
+  try {
+    await storage.setApplicationStatus(groupSlug, appSlug, parsed.data);
+    revalidatePath("/");
+    revalidatePath(`/groups/${groupSlug}`);
+    revalidatePath(`/groups/${groupSlug}/${appSlug}`);
+    return { ok: true, status: parsed.data };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error ? error.message : "Could not update the status.",
     };
   }
 }
