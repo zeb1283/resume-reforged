@@ -1,4 +1,4 @@
-import type { Resume } from "@/lib/schema/resume";
+import type { Resume, ResumeBullet } from "@/lib/schema/resume";
 import type { SourceMaterial } from "@/lib/schema/source";
 
 // Education carries no bullets, so it is not a provenance-bearing section.
@@ -10,7 +10,9 @@ export type ProvenanceReason =
   /** The bullet carries no `sourceId` at all. */
   | "missing-source-id"
   /** The bullet's `sourceId` doesn't exist in the source material. */
-  | "unknown-source-id";
+  | "unknown-source-id"
+  /** The `sourceId` exists, but under a different position or entry. */
+  | "misplaced";
 
 /** A resume bullet that can't be traced back to the source material. */
 export interface ProvenanceFlag {
@@ -26,93 +28,192 @@ export interface ProvenanceFlag {
   reason: ProvenanceReason;
 }
 
-export function collectSourceBulletIds(source: SourceMaterial): Set<string> {
-  const ids = new Set<string>();
+/** Where a source bullet lives — the container a resume bullet must sit in. */
+export type SourceBulletLocation =
+  | { section: "work"; org: string; role: string }
+  | { section: "projects"; name: string }
+  | { section: "extras"; title: string };
+
+export function collectSourceBulletLocations(
+  source: SourceMaterial,
+): Map<string, SourceBulletLocation> {
+  const locations = new Map<string, SourceBulletLocation>();
   for (const entry of source.work) {
     for (const position of entry.positions) {
       for (const bullet of position.bullets) {
-        ids.add(bullet.id);
+        locations.set(bullet.id, {
+          section: "work",
+          org: entry.org,
+          role: position.role,
+        });
       }
     }
   }
-  for (const section of ["projects", "extras"] as const) {
-    for (const entry of source[section]) {
-      for (const bullet of entry.bullets) {
-        ids.add(bullet.id);
-      }
+  for (const entry of source.projects) {
+    for (const bullet of entry.bullets) {
+      locations.set(bullet.id, { section: "projects", name: entry.name });
     }
   }
-  return ids;
+  for (const entry of source.extras) {
+    for (const bullet of entry.bullets) {
+      locations.set(bullet.id, { section: "extras", title: entry.title });
+    }
+  }
+  return locations;
+}
+
+export function collectSourceBulletIds(source: SourceMaterial): Set<string> {
+  return new Set(collectSourceBulletLocations(source).keys());
+}
+
+// Containers are identified by their heading facts (org + role / name /
+// title): resume positions carry no ids of their own, and the pipeline
+// requires these fields verbatim from the source, so equal strings mean the
+// same container. A model-mangled heading simply fails to match and the
+// bullet is flagged rather than moved.
+function locationKey(location: SourceBulletLocation): string {
+  switch (location.section) {
+    case "work":
+      return `work\u0000${location.org}\u0000${location.role}`;
+    case "projects":
+      return `projects\u0000${location.name}`;
+    case "extras":
+      return `extras\u0000${location.title}`;
+  }
+}
+
+interface ResumeContainer {
+  key: string;
+  bullets: ResumeBullet[];
+  at: Omit<ProvenanceFlag, "text" | "sourceId" | "reason" | "bulletIndex">;
+}
+
+// Placement is judged strictly for work (org + role are prompt-pinned
+// verbatim, and a bullet under the wrong role misattributes the
+// accomplishment) and across sections. Within projects/extras the entry
+// heading may be legitimately reworded (see the sample fixtures' extras
+// titles), so a same-section heading mismatch is tolerated rather than
+// false-flagged.
+function isPlacedCorrectly(
+  location: SourceBulletLocation,
+  container: ResumeContainer,
+): boolean {
+  if (location.section !== container.at.section) return false;
+  if (location.section !== "work") return true;
+  return locationKey(location) === container.key;
+}
+
+function resumeContainers(resume: Resume): ResumeContainer[] {
+  const containers: ResumeContainer[] = [];
+  resume.work.forEach((entry, entryIndex) => {
+    entry.positions.forEach((position, positionIndex) => {
+      containers.push({
+        key: locationKey({
+          section: "work",
+          org: entry.org,
+          role: position.role,
+        }),
+        bullets: position.bullets,
+        at: {
+          section: "work",
+          entryIndex,
+          positionIndex,
+          entryLabel: `${entry.org} — ${position.role}`,
+        },
+      });
+    });
+  });
+  resume.projects.forEach((entry, entryIndex) => {
+    containers.push({
+      key: locationKey({ section: "projects", name: entry.name }),
+      bullets: entry.bullets,
+      at: { section: "projects", entryIndex, entryLabel: entry.name },
+    });
+  });
+  resume.extras.forEach((entry, entryIndex) => {
+    containers.push({
+      key: locationKey({ section: "extras", title: entry.title }),
+      bullets: entry.bullets,
+      at: { section: "extras", entryIndex, entryLabel: entry.title },
+    });
+  });
+  return containers;
 }
 
 /**
  * The anti-embellishment backstop: independent of what the LLM was told,
- * every resume bullet must trace to a real source bullet. Bullets with no
- * `sourceId`, or one that doesn't exist in the source material, are flagged
- * for user review.
+ * every resume bullet must trace to a real source bullet — and sit under the
+ * position or entry that source bullet belongs to (a bullet under the wrong
+ * role misattributes the accomplishment). Offending bullets are flagged for
+ * user review.
  */
 export function checkProvenance(
   resume: Resume,
   source: SourceMaterial,
 ): ProvenanceFlag[] {
-  const sourceIds = collectSourceBulletIds(source);
+  const locations = collectSourceBulletLocations(source);
   const flags: ProvenanceFlag[] = [];
-
-  const checkBullet = (
-    bullet: Resume["projects"][number]["bullets"][number],
-    flag: Omit<ProvenanceFlag, "text" | "sourceId" | "reason" | "bulletIndex">,
-    bulletIndex: number,
-  ) => {
-    const reason: ProvenanceReason | null =
-      bullet.sourceId === undefined
-        ? "missing-source-id"
-        : sourceIds.has(bullet.sourceId)
-          ? null
-          : "unknown-source-id";
-    if (reason !== null) {
-      flags.push({
-        ...flag,
-        bulletIndex,
-        text: bullet.text,
-        sourceId: bullet.sourceId,
-        reason,
-      });
-    }
-  };
-
-  resume.work.forEach((entry, entryIndex) => {
-    entry.positions.forEach((position, positionIndex) => {
-      position.bullets.forEach((bullet, bulletIndex) => {
-        checkBullet(
-          bullet,
-          {
-            section: "work",
-            entryIndex,
-            positionIndex,
-            entryLabel: `${entry.org} — ${position.role}`,
-          },
+  for (const container of resumeContainers(resume)) {
+    container.bullets.forEach((bullet, bulletIndex) => {
+      const location =
+        bullet.sourceId === undefined
+          ? undefined
+          : locations.get(bullet.sourceId);
+      const reason: ProvenanceReason | null =
+        bullet.sourceId === undefined
+          ? "missing-source-id"
+          : location === undefined
+            ? "unknown-source-id"
+            : !isPlacedCorrectly(location, container)
+              ? "misplaced"
+              : null;
+      if (reason !== null) {
+        flags.push({
+          ...container.at,
           bulletIndex,
-        );
-      });
+          text: bullet.text,
+          sourceId: bullet.sourceId,
+          reason,
+        });
+      }
     });
-  });
-  resume.projects.forEach((entry, entryIndex) => {
-    entry.bullets.forEach((bullet, bulletIndex) => {
-      checkBullet(
-        bullet,
-        { section: "projects", entryIndex, entryLabel: entry.name },
-        bulletIndex,
-      );
-    });
-  });
-  resume.extras.forEach((entry, entryIndex) => {
-    entry.bullets.forEach((bullet, bulletIndex) => {
-      checkBullet(
-        bullet,
-        { section: "extras", entryIndex, entryLabel: entry.title },
-        bulletIndex,
-      );
-    });
-  });
+  }
   return flags;
+}
+
+/**
+ * Deterministically move bullets the LLM placed under the wrong position or
+ * entry back to where their `sourceId` says they belong — `sourceId` is
+ * ground truth for placement, so no judgment is involved. A bullet only
+ * moves when its true container exists on the resume; otherwise it stays
+ * put for `checkProvenance` to flag as "misplaced". Pure: returns a new
+ * resume, the input is untouched.
+ */
+export function rehomeMisplacedBullets(
+  resume: Resume,
+  source: SourceMaterial,
+): Resume {
+  const locations = collectSourceBulletLocations(source);
+  const rehomed = structuredClone(resume);
+  const containers = resumeContainers(rehomed);
+  const bulletsByKey = new Map<string, ResumeBullet[]>();
+  for (const container of containers) {
+    if (!bulletsByKey.has(container.key)) {
+      bulletsByKey.set(container.key, container.bullets);
+    }
+  }
+  for (const container of containers) {
+    for (const bullet of [...container.bullets]) {
+      if (bullet.sourceId === undefined) continue;
+      const location = locations.get(bullet.sourceId);
+      if (location === undefined || locationKey(location) === container.key) {
+        continue;
+      }
+      const home = bulletsByKey.get(locationKey(location));
+      if (home === undefined) continue;
+      container.bullets.splice(container.bullets.indexOf(bullet), 1);
+      home.push(bullet);
+    }
+  }
+  return rehomed;
 }

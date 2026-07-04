@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { asSchema, simulateReadableStream } from "ai";
+import { simulateReadableStream } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
 import { describe, expect, it } from "vitest";
 import { parseResume, type Resume } from "@/lib/schema/resume";
@@ -7,7 +7,7 @@ import { parseSourceMaterial } from "@/lib/schema/source";
 import {
   buildTailoringPrompt,
   buildTrimPrompt,
-  generationSchema,
+  generationWireSchema,
   streamTailoredResume,
   TAILORING_SYSTEM_PROMPT,
   tailorResume,
@@ -127,6 +127,62 @@ describe("tailorResume", () => {
       bulletIndex: 2,
       sourceId: "heroic-invention",
       reason: "unknown-source-id",
+    });
+  });
+
+  it("re-homes a bullet the model placed under the wrong position", async () => {
+    // The model drops a Northwind bullet under the Fabrikam role despite the
+    // prompt; sourceId is ground truth, so the pipeline repairs placement.
+    const misplaced = structuredClone(goodResume);
+    misplaced.work.push({
+      org: "Fabrikam Systems",
+      positions: [
+        {
+          role: "Site Reliability Engineer",
+          start: "2019-06",
+          bullets: [
+            {
+              text: "Designed SLO dashboards, reducing page volume 60%",
+              sourceId: "fb-slo-dashboards",
+            },
+            {
+              text: "Built an internal developer platform on Backstage",
+              sourceId: "nw-idp-backstage", // belongs to Northwind
+            },
+          ],
+        },
+      ],
+    });
+    const result = await tailorResume({
+      model: mockModel(misplaced),
+      source,
+      jobDescription: "JD",
+    });
+    expect(
+      result.resume.work[0].positions[0].bullets.map((b) => b.sourceId),
+    ).toEqual(["nw-k8s-migration", "nw-cost-cuts", "nw-idp-backstage"]);
+    expect(
+      result.resume.work[1].positions[0].bullets.map((b) => b.sourceId),
+    ).toEqual(["fb-slo-dashboards"]);
+    expect(result.provenance).toEqual([]);
+  });
+
+  it("flags a misplaced bullet whose true position is not on the resume", async () => {
+    const misplaced = structuredClone(goodResume);
+    misplaced.work[0].positions[0].bullets.push({
+      text: "Designed SLO dashboards, reducing page volume 60%",
+      sourceId: "fb-slo-dashboards", // Fabrikam isn't on this resume
+    });
+    const result = await tailorResume({
+      model: mockModel(misplaced),
+      source,
+      jobDescription: "JD",
+    });
+    expect(result.provenance).toHaveLength(1);
+    expect(result.provenance[0]).toMatchObject({
+      section: "work",
+      sourceId: "fb-slo-dashboards",
+      reason: "misplaced",
     });
   });
 
@@ -276,8 +332,45 @@ describe("tailorResume", () => {
       );
     }
 
-    const jsonSchema = asSchema(generationSchema).jsonSchema;
-    expect(countOptionals(jsonSchema)).toBeLessThanOrEqual(24);
+    expect(countOptionals(generationWireSchema)).toBeLessThanOrEqual(24);
+  });
+
+  it("keeps grammar-hostile constraint keywords out of the wire schema", () => {
+    // Providers grammar-compile constraint keywords; `format: "uri"`, zod's
+    // lookahead email `pattern`, and dozens of `minLength` blew past
+    // Anthropic's grammar size cap ("The compiled grammar is too large").
+    // The wire schema must carry none of them — zod still validates locally.
+    const banned = [
+      "minLength",
+      "maxLength",
+      "pattern",
+      "format",
+      "minItems",
+      "maxItems",
+      "minimum",
+      "maximum",
+    ];
+    function collectKeys(node: unknown, keys: Set<string>): void {
+      if (node === null || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const item of node) collectKeys(item, keys);
+        return;
+      }
+      for (const [key, value] of Object.entries(node)) {
+        keys.add(key);
+        collectKeys(value, keys);
+      }
+    }
+    const keys = new Set<string>();
+    collectKeys(generationWireSchema, keys);
+    for (const keyword of banned) expect(keys).not.toContain(keyword);
+    // Structure the provider needs must survive the strip.
+    expect(keys).toContain("properties");
+    expect(keys).toContain("required");
+    expect(keys).toContain("additionalProperties");
+    const serialized = JSON.stringify(generationWireSchema);
+    expect(serialized).toContain('"email"'); // field names untouched
+    expect(serialized).toContain('"sourceId"');
   });
 
   it("system prompt spells out the hard rules", () => {
@@ -289,6 +382,12 @@ describe("tailorResume", () => {
     );
     // M11: the summary is prompt-guarded — only from source material.
     expect(TAILORING_SYSTEM_PROMPT).toContain("\`summary\`");
+    // M13: concrete bullet-length numbers, calibrated to template.typ at
+    // density 1 (~115 chars per rendered line).
+    expect(TAILORING_SYSTEM_PROMPT).toContain("115 characters per bullet line");
+    expect(TAILORING_SYSTEM_PROMPT).toContain("15-25 words");
+    expect(TAILORING_SYSTEM_PROMPT).toContain("orphan");
+    expect(TAILORING_SYSTEM_PROMPT).toContain("action verb");
   });
 });
 
@@ -392,6 +491,37 @@ describe("trimResumeToFit", () => {
     expect(result.provenance[0].reason).toBe("unknown-source-id");
   });
 
+  it("re-homes a bullet the trim pass moved to the wrong position", async () => {
+    const shuffled = structuredClone(trimmed);
+    shuffled.work.push({
+      org: "Fabrikam Systems",
+      positions: [
+        {
+          role: "Site Reliability Engineer",
+          start: "2019-06",
+          bullets: [
+            {
+              text: "Migrated 40+ services to Kubernetes",
+              sourceId: "nw-k8s-migration", // belongs to Northwind
+            },
+          ],
+        },
+      ],
+    });
+    shuffled.work[0].positions[0].bullets.shift(); // gone from its true home
+    const result = await trimResumeToFit({
+      model: mockModel(shuffled),
+      resume: longResume,
+      source,
+      pageCount: 2,
+    });
+    expect(
+      result.resume.work[0].positions[0].bullets.map((b) => b.sourceId),
+    ).toEqual(["nw-cost-cuts", "nw-k8s-migration"]);
+    expect(result.resume.work[1].positions[0].bullets).toEqual([]);
+    expect(result.provenance).toEqual([]);
+  });
+
   it("works without a job description (e.g. trimming a base resume)", async () => {
     const result = await trimResumeToFit({
       model: mockModel(trimmed),
@@ -406,6 +536,9 @@ describe("trimResumeToFit", () => {
   it("tells the model to cut, not invent, and passes page count + content", () => {
     expect(TRIM_SYSTEM_PROMPT).toContain("Only remove or tighten");
     expect(TRIM_SYSTEM_PROMPT).toContain("sourceId");
+    // M13: line math so the model trims where it reclaims whole lines.
+    expect(TRIM_SYSTEM_PROMPT).toContain("115 characters per bullet line");
+    expect(TRIM_SYSTEM_PROMPT).toContain("under 110 characters");
     const prompt = buildTrimPrompt({
       resume: longResume,
       source,

@@ -1,8 +1,10 @@
 import {
   generateText,
+  jsonSchema,
   Output,
   streamText,
   type DeepPartial,
+  type JSONSchema7,
   type LanguageModel,
 } from "ai";
 import { stringify } from "yaml";
@@ -24,12 +26,21 @@ import {
   type ResumeMeta,
 } from "@/lib/schema/resume";
 import type { SourceMaterial } from "@/lib/schema/source";
-import { checkProvenance, type ProvenanceFlag } from "./provenance";
+import {
+  checkProvenance,
+  rehomeMisplacedBullets,
+  type ProvenanceFlag,
+} from "./provenance";
 
 /**
  * The anti-embellishment rule is the product. Selection quality can be
  * iterated on; inventing facts cannot — `checkProvenance` backstops these
  * instructions after every generation.
+ *
+ * The line-length numbers here and in TRIM_SYSTEM_PROMPT are calibrated to
+ * template.typ at density 1: a bullet line holds ~115-120 characters
+ * (measured empirically, M13). Recalibrate if the template's font size,
+ * margins, or bullet indent change.
  */
 export const TAILORING_SYSTEM_PROMPT = `You tailor resumes from a candidate's source material. The source material is the complete, exhaustive record of everything the candidate has done; a job description tells you what to emphasize.
 
@@ -48,9 +59,17 @@ Hard rules (a violation makes the output worthless):
 
 Selection guidance:
 - Target one printed page: prefer 3-5 bullets for recent, relevant roles and fewer or none for older or less relevant ones. Omit entire entries when they don't help.
-- Prefer bullets that match the job description's requirements and vocabulary.
+- Recruiters scan a resume for roughly 6-10 seconds before deciding to read on: front-load relevance. Put each role's strongest, most job-relevant bullet first.
+- Prefer bullets that match the job description's requirements and vocabulary, and prefer bullets that already carry concrete numbers (metrics prove impact; remember you may never add or change one).
 - Keep entries in the order given by the source material (it is reverse-chronological).
-- When a base resume is provided, treat it as the starting point: keep its overall shape and adjust selection and emphasis for this job description.`;
+- When a base resume is provided, treat it as the starting point: keep its overall shape and adjust selection and emphasis for this job description.
+
+Bullet wording (the template fits about 115 characters per bullet line):
+- Aim for 15-25 words per bullet. A bullet must render as one or two lines, never three: stay under 110 characters for a one-line bullet, and never exceed 220 characters.
+- Avoid orphan lines: a bullet of roughly 120-160 characters wraps just one to three words onto the second line, which reads as sloppy and wastes a full line. Tighten it under 110 characters, or only go to two lines when the second line will be at least half full (roughly 170+ characters).
+- Structure each bullet as action verb + what you did + outcome, keeping the source bullet's facts and numbers exactly.
+- Start every bullet with a strong action verb - past tense for past roles, present tense for a current role. Never open with "Responsible for", "Helped", "Worked on", or a first-person pronoun, and avoid starting adjacent bullets in the same position with the same verb.
+- Cut filler when tightening: articles where natural, adverbs, and empty intensifiers ("successfully", "various", "highly") go first; facts never do.`;
 
 export interface TailorInput {
   /** AI SDK model instance (from the registry, or a mock in tests). */
@@ -102,7 +121,68 @@ export const generationSchema = resumeSchema.omit({ meta: true }).extend({
 });
 type GeneratedResume = z.infer<typeof generationSchema>;
 
-const resumeOutput = Output.object({ schema: generationSchema });
+// Providers also grammar-compile every constraint keyword in the schema, and
+// some compile to enormous grammars: `format: "uri"`, the lookahead-laden
+// regex zod emits for `z.email()`, and dozens of `minLength: 1` pushed the
+// compiled grammar over Anthropic's size cap ("The compiled grammar is too
+// large"). Anthropic's own SDKs strip these keywords client-side and validate
+// locally; the AI SDK sends them through verbatim — so the wire schema strips
+// them here, while `generationSchema` still validates the parsed output.
+const GRAMMAR_HOSTILE_KEYWORDS = new Set([
+  "minLength",
+  "maxLength",
+  "pattern",
+  "format",
+  "minimum",
+  "maximum",
+  "exclusiveMinimum",
+  "exclusiveMaximum",
+  "multipleOf",
+  "minItems",
+  "maxItems",
+]);
+
+function stripConstraints(node: unknown): unknown {
+  if (Array.isArray(node)) return node.map(stripConstraints);
+  if (node === null || typeof node !== "object") return node;
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (GRAMMAR_HOSTILE_KEYWORDS.has(key)) continue;
+    // Keys under `properties` are field names, not schema keywords — recurse
+    // into their schemas without dropping a field that shares a keyword name.
+    result[key] =
+      key === "properties" && value !== null && typeof value === "object"
+        ? Object.fromEntries(
+            Object.entries(value).map(([field, fieldSchema]) => [
+              field,
+              stripConstraints(fieldSchema),
+            ]),
+          )
+        : stripConstraints(value);
+  }
+  return result;
+}
+
+// Exported for the regression tests. Mirrors the AI SDK's own zod-4
+// conversion options, then strips the constraint keywords above.
+export const generationWireSchema = stripConstraints(
+  z.toJSONSchema(generationSchema, {
+    target: "draft-7",
+    io: "input",
+    reused: "inline",
+  }),
+) as JSONSchema7;
+
+const resumeOutput = Output.object({
+  schema: jsonSchema<GeneratedResume>(generationWireSchema, {
+    validate: (value) => {
+      const result = generationSchema.safeParse(value);
+      return result.success
+        ? { success: true, value: result.data }
+        : { success: false, error: result.error };
+    },
+  }),
+});
 
 export function buildTailoringPrompt({
   source,
@@ -128,8 +208,12 @@ function assertJobDescription(input: TailorInput): void {
 }
 
 function finalize(object: GeneratedResume, input: TailorInput): TailorResult {
-  const resume: Resume =
+  const generated: Resume =
     input.meta === undefined ? object : { ...object, meta: input.meta };
+  // Models sometimes drop a bullet under a sibling position despite the
+  // prompt; `sourceId` is ground truth for placement, so repair it
+  // deterministically before the provenance check flags what's left.
+  const resume = rehomeMisplacedBullets(generated, input.source);
   return {
     resume,
     yaml: stringify(resume),
@@ -167,11 +251,13 @@ Hard rules (a violation makes the output worthless):
 - You may shorten a bullet's wording, but its facts must remain exactly the same.
 - Keep \`basics\`, \`education\`, and \`meta\` as in the input resume.
 
-How to trim to one page:
-- Drop the least valuable content first: weaker bullets, then older or less relevant positions or entries entirely.
+How to trim to one page (the template fits about 115 characters per bullet line):
+- Reclaim whole lines first. A bullet of roughly 120-160 characters wraps only one to three words onto a second line; tightening it under 110 characters frees a full line at almost no cost. Do this to every such bullet before dropping anything.
+- Convert two-line bullets (over ~115 characters) to one line where the facts survive; a bullet should be 15-25 words and must never reach three lines (never exceed 220 characters).
+- Cut filler when tightening: adverbs, empty intensifiers ("successfully", "various", "highly"), and redundant context go first; keep the action verb + what + outcome shape and every number exactly as-is.
+- Then drop the least valuable content: weaker bullets first (duty-listing bullets before metric-bearing ones), then older or less relevant positions or entries entirely.
 - The \`summary\` may be tightened or dropped; never rewritten with new facts.
-- Prefer keeping bullets that match the job description's requirements and vocabulary.
-- Tighten the wording of bullets you keep so each is concise.
+- Prefer keeping bullets that match the job description's requirements and vocabulary, and bullets that carry concrete numbers.
 - Keep entries in their existing order. Aim for 2-4 bullets on recent, relevant roles and fewer on older ones.`;
 
 export interface TrimInput {
@@ -217,10 +303,12 @@ export async function trimResumeToFit(input: TrimInput): Promise<TailorResult> {
     prompt: buildTrimPrompt(input),
   });
   // The model never emits `meta`; carry the original linkage/style through.
-  const resume: Resume =
+  const trimmed: Resume =
     input.resume.meta === undefined
       ? result.output
       : { ...result.output, meta: input.resume.meta };
+  // Same placement repair as tailoring — a trim pass can misplace too.
+  const resume = rehomeMisplacedBullets(trimmed, input.source);
   return {
     resume,
     yaml: stringify(resume),

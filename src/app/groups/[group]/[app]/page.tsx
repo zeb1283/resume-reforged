@@ -17,6 +17,8 @@ export const dynamic = "force-dynamic";
 const FLAG_REASONS: Record<ProvenanceFlag["reason"], string> = {
   "missing-source-id": "no sourceId — cannot be traced to your source material",
   "unknown-source-id": "sourceId not found in your source material",
+  misplaced:
+    "sourceId belongs to a different position or entry in your source material",
 };
 
 export default async function ApplicationPage({

@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseResume, type Resume } from "@/lib/schema/resume";
 import { parseSourceMaterial } from "@/lib/schema/source";
-import { checkProvenance, collectSourceBulletIds } from "./provenance";
+import {
+  checkProvenance,
+  collectSourceBulletIds,
+  collectSourceBulletLocations,
+  rehomeMisplacedBullets,
+} from "./provenance";
 
 function loadFixture(name: string): string {
   return readFileSync(
@@ -33,6 +38,25 @@ describe("collectSourceBulletIds", () => {
     expect(ids.has("pj-kubelint")).toBe(true); // projects
     expect(ids.has("ex-kubecon-talk")).toBe(true); // extras
     expect(ids.has("not-a-real-id")).toBe(false);
+  });
+});
+
+describe("collectSourceBulletLocations", () => {
+  it("records which position or entry each bullet belongs to", () => {
+    const locations = collectSourceBulletLocations(source);
+    expect(locations.get("fb-slo-dashboards")).toEqual({
+      section: "work",
+      org: "Fabrikam Systems",
+      role: "Site Reliability Engineer",
+    });
+    expect(locations.get("pj-kubelint")).toEqual({
+      section: "projects",
+      name: "kubelint",
+    });
+    expect(locations.get("ex-kubecon-talk")).toEqual({
+      section: "extras",
+      title: "Speaker, KubeCon NA 2024",
+    });
   });
 });
 
@@ -71,6 +95,34 @@ describe("checkProvenance", () => {
     expect(flags[0].sourceId).toBeUndefined();
   });
 
+  it("flags a bullet sitting under the wrong position as misplaced", () => {
+    const resume = structuredClone(sampleResume);
+    // A Fabrikam bullet dropped under the Northwind position.
+    const [moved] = resume.work[1].positions[0].bullets.splice(0, 1);
+    resume.work[0].positions[0].bullets.push(moved);
+    const flags = checkProvenance(resume, source);
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toMatchObject({
+      section: "work",
+      entryIndex: 0,
+      positionIndex: 0,
+      bulletIndex: 3,
+      sourceId: "fb-slo-dashboards",
+      reason: "misplaced",
+    });
+  });
+
+  it("flags a bullet from another section as misplaced", () => {
+    const resume = structuredClone(sampleResume);
+    resume.work[0].positions[0].bullets.push({
+      text: "Open-source linter with 1.4k GitHub stars",
+      sourceId: "pj-kubelint",
+    });
+    const flags = checkProvenance(resume, source);
+    expect(flags).toHaveLength(1);
+    expect(flags[0].reason).toBe("misplaced");
+  });
+
   it("labels flagged entries readably per section", () => {
     const resume = structuredClone(sampleResume);
     for (const entry of resume.work) {
@@ -96,5 +148,64 @@ describe("checkProvenance", () => {
       "missing-source-id",
       "unknown-source-id",
     ]);
+  });
+});
+
+describe("rehomeMisplacedBullets", () => {
+  it("moves a bullet back to the position its sourceId belongs to", () => {
+    const resume = structuredClone(sampleResume);
+    const [moved] = resume.work[1].positions[0].bullets.splice(0, 1);
+    resume.work[0].positions[0].bullets.push(moved);
+
+    const rehomed = rehomeMisplacedBullets(resume, source);
+    expect(rehomed.work[0].positions[0].bullets).toHaveLength(3);
+    const fabrikamIds = rehomed.work[1].positions[0].bullets.map(
+      (b) => b.sourceId,
+    );
+    expect(fabrikamIds).toContain("fb-slo-dashboards");
+    expect(checkProvenance(rehomed, source)).toEqual([]);
+  });
+
+  it("moves a bullet back across sections", () => {
+    const resume = structuredClone(sampleResume);
+    const [moved] = resume.projects[0].bullets.splice(0, 1);
+    resume.work[0].positions[0].bullets.push(moved);
+
+    const rehomed = rehomeMisplacedBullets(resume, source);
+    expect(rehomed.work[0].positions[0].bullets).toHaveLength(3);
+    expect(rehomed.projects[0].bullets.map((b) => b.sourceId)).toEqual([
+      "pj-kubelint",
+    ]);
+  });
+
+  it("leaves a bullet in place when its true container is not on the resume", () => {
+    const resume = structuredClone(sampleResume);
+    const [moved] = resume.work[1].positions[0].bullets.splice(0, 1);
+    resume.work[0].positions[0].bullets.push(moved);
+    resume.work.splice(1, 1); // drop Fabrikam entirely — nowhere to go
+
+    const rehomed = rehomeMisplacedBullets(resume, source);
+    expect(rehomed).toEqual(resume);
+    const flags = checkProvenance(rehomed, source);
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toMatchObject({
+      sourceId: "fb-slo-dashboards",
+      reason: "misplaced",
+    });
+  });
+
+  it("is a no-op on a correctly placed resume and never mutates its input", () => {
+    const resume = structuredClone(sampleResume);
+    const rehomed = rehomeMisplacedBullets(resume, source);
+    expect(rehomed).toEqual(sampleResume);
+    expect(resume).toEqual(sampleResume);
+  });
+
+  it("ignores unknown and missing sourceIds (flagging is checkProvenance's job)", () => {
+    const resume = structuredClone(sampleResume);
+    resume.work[0].positions[0].bullets[0].sourceId = "totally-invented";
+    delete resume.work[0].positions[0].bullets[1].sourceId;
+    const rehomed = rehomeMisplacedBullets(resume, source);
+    expect(rehomed).toEqual(resume);
   });
 });

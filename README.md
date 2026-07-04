@@ -113,7 +113,11 @@ hit **Generate resume**: the app streams the LLM's progress, then saves the resu
 application's `resume.yaml` with a revision — regenerating just adds another revision, so
 nothing is lost. Every generated bullet is checked against your source material; any bullet
 that can't be traced to a source bullet id is listed in a review card so you can verify it
-yourself. Generation needs an API key for the chosen provider (added on **/settings**).
+yourself. Placement is checked too: if the model drops a bullet under the wrong position
+(say, an associate-role bullet under your internship), the pipeline moves it back to the
+position its source id belongs to; a bullet whose true position isn't on the resume is
+flagged as misplaced instead. Generation needs an API key for the chosen provider (added on
+**/settings**).
 
 Once a resume exists, **Edit with live preview** (on the application page, or on the group
 page for the group's base resume) opens the resume editor: the same validating YAML editor
