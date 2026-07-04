@@ -10,6 +10,10 @@ import {
   type SnapshotView,
 } from "@/components/editor/revision-history";
 import { formatPath } from "@/components/editor/diagnostics";
+import {
+  useSaveShortcut,
+  useUnsavedChangesGuard,
+} from "@/components/editor/use-editor-guards";
 import { sourceMaterialSchema } from "@/lib/schema/source";
 import type { YamlIssue } from "@/lib/schema/yaml";
 import type { RevisionMeta } from "@/lib/storage";
@@ -39,6 +43,15 @@ export function SourceEditorClient({
   const dirty = text !== lastSavedText || revisions.length === 0;
   const valid = issues !== null && issues.length === 0;
   const lineCount = text.split("\n").length;
+
+  // Guard only real unsaved edits — the never-saved starter template makes
+  // `dirty` true on first visit, and leaving that page loses nothing.
+  useUnsavedChangesGuard(text !== lastSavedText);
+
+  // Ctrl/Cmd+S: same guards as the Save button.
+  useSaveShortcut(() => {
+    if (!saving && valid && dirty) void handleSave();
+  });
 
   async function handleSave() {
     setSaving(true);

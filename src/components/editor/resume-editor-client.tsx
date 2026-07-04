@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { Document } from "yaml";
 import {
   autoFitResume,
   getRevisionSnapshot,
@@ -9,17 +10,26 @@ import {
   saveResumeDocument,
   trimResumeWithAi,
 } from "@/app/groups/[group]/editor-actions";
-import { formatPath } from "@/components/editor/diagnostics";
+import {
+  formatPath,
+  provenanceDiagnostics,
+} from "@/components/editor/diagnostics";
 import {
   RevisionHistory,
   type SnapshotView,
 } from "@/components/editor/revision-history";
+import {
+  useSaveShortcut,
+  useUnsavedChangesGuard,
+} from "@/components/editor/use-editor-guards";
 import { YamlEditor } from "@/components/editor/yaml-editor";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { PROVIDER_LIST } from "@/lib/llm/models";
-import { resumeSchema } from "@/lib/schema/resume";
+import { checkProvenance } from "@/lib/llm/provenance";
+import { resumeSchema, type Resume } from "@/lib/schema/resume";
 import type { ProviderId } from "@/lib/schema/settings";
+import type { SourceMaterial } from "@/lib/schema/source";
 import type { YamlIssue } from "@/lib/schema/yaml";
 import type { DocumentTarget, RevisionMeta } from "@/lib/storage";
 
@@ -47,6 +57,8 @@ export function ResumeEditorClient({
   revisions,
   providerKeys,
   initialSelection,
+  source,
+  downloadName,
 }: {
   target: DocumentTarget;
   initialText: string;
@@ -55,6 +67,10 @@ export function ResumeEditorClient({
   providerKeys: Record<ProviderId, boolean>;
   /** Preselected "provider:model" for the AI trim, from settings.defaultModel. */
   initialSelection: string;
+  /** Parsed source material for live provenance flags; null if it doesn't validate. */
+  source: SourceMaterial | null;
+  /** File name for the preview PDF download, e.g. "Acme-Platform Engineer.pdf". */
+  downloadName: string;
 }) {
   const router = useRouter();
   const fileName = target.kind === "base" ? "base.yaml" : "resume.yaml";
@@ -87,9 +103,31 @@ export function ResumeEditorClient({
   const [trimProvider] = trimSelection.split(":") as [ProviderId, string];
   const trimHasKey = providerKeys[trimProvider] === true;
 
+  // Live provenance (M15): recomputed by lintExtras on every valid lint pass.
+  const [provenanceCount, setProvenanceCount] = useState(0);
+
   const dirty = text !== lastSavedText;
   const valid = issues !== null && issues.length === 0;
   const lineCount = text.split("\n").length;
+
+  useUnsavedChangesGuard(dirty);
+
+  // Warning diagnostics on bullets that don't trace to the source material.
+  // Runs only on schema-valid passes, so flags always describe current text.
+  const lintExtras = useCallback(
+    (data: Resume, doc: Document, docText: string) => {
+      if (source === null) return [];
+      const flags = checkProvenance(data, source);
+      setProvenanceCount(flags.length);
+      return provenanceDiagnostics(flags, doc, docText.length);
+    },
+    [source],
+  );
+
+  // Ctrl/Cmd+S: same guards as the Save button.
+  useSaveShortcut(() => {
+    if (!saving && valid && dirty) void handleSave();
+  });
 
   // Debounced live preview: render only documents the lint pass validated.
   // Invalid YAML schedules nothing, so the last good preview stays up.
@@ -272,6 +310,7 @@ export function ResumeEditorClient({
             schema={resumeSchema}
             onChange={setText}
             onValidate={setIssues}
+            lintExtras={lintExtras}
           />
         </div>
 
@@ -305,6 +344,12 @@ export function ResumeEditorClient({
           <span className="text-forge-ghost font-mono text-[11px]">
             YAML · {lineCount} lines
           </span>
+          {valid && source !== null && provenanceCount > 0 ? (
+            <span className="text-forge-warn-text ml-auto font-mono text-[11px]">
+              ⚠ {provenanceCount} unsourced bullet
+              {provenanceCount === 1 ? "" : "s"}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -336,7 +381,7 @@ export function ResumeEditorClient({
             <Button
               variant="outline"
               size="sm"
-              render={<a href={preview.blobUrl} download="resume.pdf" />}
+              render={<a href={preview.blobUrl} download={downloadName} />}
             >
               Download PDF
             </Button>

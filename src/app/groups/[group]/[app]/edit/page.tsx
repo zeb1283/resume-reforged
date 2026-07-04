@@ -3,7 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { ResumeEditorClient } from "@/components/editor/resume-editor-client";
 import { PROVIDER_LIST, pickDefaultSelection } from "@/lib/llm/models";
 import type { ProviderId } from "@/lib/schema/settings";
+import { parseSourceMaterial } from "@/lib/schema/source";
 import { getStorage, resumeDocumentRef } from "@/lib/storage";
+import { pdfDownloadName } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -22,13 +24,17 @@ export default async function ResumeEditorPage({
   const resumeYaml = await storage.getResumeYaml(group.slug, application.slug);
   // Nothing to edit until tailoring (or branching) produces a resume.yaml.
   if (resumeYaml === null) redirect(`/groups/${group.slug}/${application.slug}`);
-  const [revisions, settings] = await Promise.all([
+  const [revisions, settings, sourceYaml] = await Promise.all([
     storage.listRevisions(
       "resume",
       resumeDocumentRef(group.slug, application.slug),
     ),
     storage.getSettings(),
+    storage.getSourceYaml(),
   ]);
+  // Live provenance flags need parsed source; an invalid source just means
+  // no flags in the editor (the application page reports the same way).
+  const source = parseSourceMaterial(sourceYaml);
   const providerKeys = Object.fromEntries(
     PROVIDER_LIST.map((p) => [p.id, Boolean(settings.apiKeys[p.id]?.trim())]),
   ) as Record<ProviderId, boolean>;
@@ -56,6 +62,8 @@ export default async function ResumeEditorPage({
         revisions={revisions}
         providerKeys={providerKeys}
         initialSelection={pickDefaultSelection(settings, providerKeys)}
+        source={source.ok ? source.data : null}
+        downloadName={pdfDownloadName(application.company, application.title)}
       />
     </main>
   );

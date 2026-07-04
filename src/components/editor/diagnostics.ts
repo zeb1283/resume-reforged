@@ -1,5 +1,7 @@
 import type { Diagnostic } from "@codemirror/lint";
-import type { YamlIssue } from "@/lib/schema/yaml";
+import type { Document } from "yaml";
+import type { ProvenanceFlag } from "@/lib/llm/provenance";
+import { rangeForPath, type YamlIssue } from "@/lib/schema/yaml";
 
 /**
  * Map parseYaml issues to CodeMirror diagnostics. Ranges are clamped to the
@@ -20,6 +22,46 @@ export function issuesToDiagnostics(
         : issue.message;
     return { from, to, severity: "error", message };
   });
+}
+
+const FLAG_MESSAGES: Record<ProvenanceFlag["reason"], string> = {
+  "missing-source-id":
+    "no sourceId — this bullet cannot be traced to your source material",
+  "unknown-source-id": "sourceId not found in your source material",
+  misplaced:
+    "sourceId belongs to a different position or entry in your source material",
+};
+
+/**
+ * Map provenance flags to warning diagnostics on the offending bullet nodes
+ * (M15 live provenance). Flags come from the same parse as `doc`, so paths
+ * resolve exactly; `rangeForPath`'s ancestor fallback only matters in theory.
+ */
+export function provenanceDiagnostics(
+  flags: ProvenanceFlag[],
+  doc: Document,
+  docLength: number,
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const flag of flags) {
+    const path: (string | number)[] =
+      flag.section === "work"
+        ? ["work", flag.entryIndex, "positions", flag.positionIndex ?? 0]
+        : [flag.section, flag.entryIndex];
+    path.push("bullets", flag.bulletIndex);
+    const range = rangeForPath(doc, path);
+    if (!range) continue;
+    const from = Math.min(range[0], docLength);
+    const to = Math.min(Math.max(range[1], from), docLength);
+    const detail = flag.sourceId ? ` (“${flag.sourceId}”)` : "";
+    diagnostics.push({
+      from,
+      to,
+      severity: "warning",
+      message: `Unsourced bullet: ${FLAG_MESSAGES[flag.reason]}${detail}`,
+    });
+  }
+  return diagnostics;
 }
 
 /** "work[0].bullets[2].id" — matches how users read their YAML. */

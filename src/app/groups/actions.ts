@@ -17,6 +17,8 @@ export type SetStatusResult =
   | { ok: true; status: ApplicationStatus }
   | { ok: false; error: string };
 
+export type UpdateResult = { ok: true } | { ok: false; error: string };
+
 export async function createGroupAction(
   name: string,
 ): Promise<CreateGroupResult> {
@@ -30,6 +32,73 @@ export async function createGroupAction(
       ok: false,
       error:
         error instanceof Error ? error.message : "Could not create the group.",
+    };
+  }
+}
+
+export async function renameGroupAction(
+  slug: string,
+  name: string,
+): Promise<UpdateResult> {
+  const storage = await getStorage();
+  try {
+    await storage.renameGroup(slug, name);
+    revalidatePath("/");
+    revalidatePath(`/groups/${slug}`);
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error ? error.message : "Could not rename the group.",
+    };
+  }
+}
+
+export async function updateApplicationDetailsAction(
+  groupSlug: string,
+  appSlug: string,
+  company: string,
+  title: string,
+): Promise<UpdateResult> {
+  const storage = await getStorage();
+  try {
+    await storage.updateApplicationDetails(groupSlug, appSlug, {
+      company,
+      title,
+    });
+    revalidatePath("/");
+    revalidatePath(`/groups/${groupSlug}`);
+    revalidatePath(`/groups/${groupSlug}/${appSlug}`);
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Could not update the application details.",
+    };
+  }
+}
+
+export async function updateJobDescriptionAction(
+  groupSlug: string,
+  appSlug: string,
+  text: string,
+): Promise<UpdateResult> {
+  const storage = await getStorage();
+  try {
+    await storage.saveJobDescription(groupSlug, appSlug, text);
+    revalidatePath(`/groups/${groupSlug}/${appSlug}`);
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Could not update the job description.",
     };
   }
 }

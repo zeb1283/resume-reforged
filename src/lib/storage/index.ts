@@ -20,6 +20,7 @@ export {
   SOURCE_DOCUMENT_REF,
 } from "./types";
 export type {
+  ApplicationDetailsUpdate,
   ApplicationMeta,
   CreateApplicationInput,
   DocumentKind,

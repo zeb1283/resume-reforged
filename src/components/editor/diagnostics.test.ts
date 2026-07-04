@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { parseYaml } from "@/lib/schema/yaml";
+import type { ProvenanceFlag } from "@/lib/llm/provenance";
+import { resumeSchema } from "@/lib/schema/resume";
 import { sourceMaterialSchema } from "@/lib/schema/source";
-import { formatPath, issuesToDiagnostics } from "./diagnostics";
+import { parseYaml } from "@/lib/schema/yaml";
+import {
+  formatPath,
+  issuesToDiagnostics,
+  provenanceDiagnostics,
+} from "./diagnostics";
 
 describe("issuesToDiagnostics", () => {
   it("maps a ranged issue to an error diagnostic at that range", () => {
@@ -76,6 +82,104 @@ describe("issuesToDiagnostics", () => {
     const text = "value: ok\n";
     const result = parseYaml(text, z.strictObject({ value: z.string() }));
     expect(result.ok).toBe(true);
+  });
+});
+
+describe("provenanceDiagnostics", () => {
+  const resumeText = [
+    "basics:",
+    "  name: Jane Doe",
+    "work:",
+    "  - org: Acme",
+    "    positions:",
+    "      - role: Engineer",
+    '        start: "2020"',
+    "        bullets:",
+    "          - text: Shipped the widget pipeline",
+    "          - text: Invented something",
+    "            sourceId: w-99",
+    "projects:",
+    "  - name: Sidecar",
+    "    bullets:",
+    "      - text: Built a sidecar",
+    "        sourceId: p-1",
+    "",
+  ].join("\n");
+
+  function parsedDoc() {
+    const result = parseYaml(resumeText, resumeSchema);
+    expect(result.ok).toBe(true);
+    return result.doc;
+  }
+
+  it("puts a warning on the flagged work bullet's lines", () => {
+    const flag: ProvenanceFlag = {
+      section: "work",
+      entryIndex: 0,
+      positionIndex: 0,
+      entryLabel: "Acme — Engineer",
+      bulletIndex: 0,
+      text: "Shipped the widget pipeline",
+      reason: "missing-source-id",
+    };
+    const [diagnostic] = provenanceDiagnostics(
+      [flag],
+      parsedDoc(),
+      resumeText.length,
+    );
+    expect(diagnostic.severity).toBe("warning");
+    expect(diagnostic.from).toBe(
+      resumeText.indexOf("text: Shipped the widget pipeline"),
+    );
+    expect(diagnostic.message).toContain("no sourceId");
+  });
+
+  it("covers the whole bullet map and names the sourceId", () => {
+    const flag: ProvenanceFlag = {
+      section: "work",
+      entryIndex: 0,
+      positionIndex: 0,
+      entryLabel: "Acme — Engineer",
+      bulletIndex: 1,
+      text: "Invented something",
+      sourceId: "w-99",
+      reason: "unknown-source-id",
+    };
+    const [diagnostic] = provenanceDiagnostics(
+      [flag],
+      parsedDoc(),
+      resumeText.length,
+    );
+    expect(diagnostic.from).toBe(resumeText.indexOf("text: Invented something"));
+    // The range spans through the bullet's sourceId line, not just `text`.
+    expect(diagnostic.to).toBeGreaterThan(resumeText.indexOf("sourceId: w-99"));
+    expect(diagnostic.message).toContain("w-99");
+    expect(diagnostic.message).toContain("not found");
+  });
+
+  it("locates bullets in sections without positions", () => {
+    const flag: ProvenanceFlag = {
+      section: "projects",
+      entryIndex: 0,
+      entryLabel: "Sidecar",
+      bulletIndex: 0,
+      text: "Built a sidecar",
+      sourceId: "p-1",
+      reason: "misplaced",
+    };
+    const [diagnostic] = provenanceDiagnostics(
+      [flag],
+      parsedDoc(),
+      resumeText.length,
+    );
+    expect(diagnostic.from).toBe(resumeText.indexOf("text: Built a sidecar"));
+    expect(diagnostic.message).toContain("different position or entry");
+  });
+
+  it("returns nothing when there are no flags", () => {
+    expect(provenanceDiagnostics([], parsedDoc(), resumeText.length)).toEqual(
+      [],
+    );
   });
 });
 

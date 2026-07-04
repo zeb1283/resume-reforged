@@ -86,10 +86,12 @@ the keys that are valid at the cursor's position — start typing a key, or pres
 filtered out. Completing a list key (like `work`) or completing after a `- ` inserts a
 snippet of that entry's required fields; **Tab** jumps between the blanks. The suggestions
 are derived from the same schemas that validate the document, so they never disagree with
-the inline diagnostics. Standard editing niceties are there too: **Ctrl+F** opens
-find/replace (with replace-all), **Ctrl+D** selects the next occurrence of the current
-selection for multi-cursor edits, **Ctrl+Shift+L** selects all occurrences at once, and
-**Tab** indents the selection. (Cmd instead of Ctrl on macOS.)
+the inline diagnostics. Standard editing niceties are there too: **Ctrl+S** saves (when the
+document is valid and has changes), **Ctrl+F** opens find/replace (with replace-all),
+**Ctrl+D** selects the next occurrence of the current selection for multi-cursor edits,
+**Ctrl+Shift+L** selects all occurrences at once, and **Tab** indents the selection. (Cmd
+instead of Ctrl on macOS.) If you try to navigate away — or close the tab — with unsaved
+changes, the editor asks for confirmation first.
 
 The home page is the **dashboard**: it lists your role groups and the applications inside
 each, and is where you create groups and applications. **New application** asks for the
@@ -100,6 +102,12 @@ resume; each application page shows the stored job description and the current t
 resume. A **By group / By status** toggle at the top of the dashboard switches between the
 group listing and a pipeline board that buckets every application across all groups by its
 status.
+
+Nothing is frozen after creation. **rename** next to a group's name on the dashboard
+changes its display name (the slug — used in URLs and folder names — never changes).
+On the application page, **edit** next to the heading fixes the company or job title, and
+**Edit job description** below the stored `job.md` lets you paste an updated posting —
+it's rewritten in place (no revision history; only YAML documents get revisions).
 
 You can also delete things. **Delete** on an application (dashboard row, group page row, or
 the application page itself) removes that application and everything under it — its
@@ -124,9 +132,12 @@ page for the group's base resume) opens the resume editor: the same validating Y
 as the source page, side by side with a live PDF preview that re-renders shortly after you
 stop typing. Invalid YAML never blanks the preview — the last valid render stays up with a
 note — and a resume that overflows one page shows a warning right in the editor. Saves are
-revisions, and the History tab offers the same view/restore as the source editor. The
-provenance check re-runs on the application page after every edit, so hand-edited bullets
-stay traceable too.
+revisions, and the History tab offers the same view/restore as the source editor. **Download
+PDF** above the preview saves the current render as `<company>-<job title>.pdf`, ready to
+attach to an application. Provenance is checked live as you type: any bullet that can't be
+traced back to your source material gets an inline warning on its lines (and a count in the
+status bar), and the same check re-runs on the application page after every save — so
+hand-edited bullets stay traceable too.
 
 **Trim to fit.** When the preview runs over one page, the warning offers two ways back to a
 single page. **Auto-fit spacing** is the cheap, no-AI first resort: it tightens the layout a

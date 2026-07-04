@@ -252,6 +252,149 @@ describe("groups", () => {
   });
 });
 
+describe("renameGroup", () => {
+  it("updates the display name and updatedAt; the slug and dir are immutable", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await tick();
+
+    const renamed = await storage.renameGroup(group.slug, "  Infra Engineer  ");
+
+    expect(renamed.name).toBe("Infra Engineer");
+    expect(renamed.slug).toBe("platform-engineer");
+    expect(renamed.updatedAt.getTime()).toBeGreaterThan(
+      group.updatedAt.getTime(),
+    );
+    await expect(storage.getGroup("platform-engineer")).resolves.toMatchObject({
+      name: "Infra Engineer",
+    });
+    const stat = await fs.stat(path.join(dir, "groups", "platform-engineer"));
+    expect(stat.isDirectory()).toBe(true);
+  });
+
+  it("rejects an empty name without changing anything", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+
+    await expect(storage.renameGroup(group.slug, "   ")).rejects.toThrow(
+      /must not be empty/,
+    );
+    await expect(storage.getGroup(group.slug)).resolves.toMatchObject({
+      name: "Platform Engineer",
+    });
+  });
+
+  it("throws on an unknown group", async () => {
+    const storage = await LocalStorage.open(dir);
+    await expect(storage.renameGroup("nope", "New Name")).rejects.toThrow(
+      /Group not found/,
+    );
+  });
+});
+
+describe("updateApplicationDetails", () => {
+  it("updates company/title and updatedAt; the slug is immutable", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    await tick();
+
+    const updated = await storage.updateApplicationDetails(
+      group.slug,
+      app.slug,
+      { company: "  Acme Inc  ", title: "  Senior SRE  " },
+    );
+
+    expect(updated.company).toBe("Acme Inc");
+    expect(updated.title).toBe("Senior SRE");
+    expect(updated.slug).toBe(app.slug);
+    expect(updated.updatedAt.getTime()).toBeGreaterThan(
+      app.updatedAt.getTime(),
+    );
+    await expect(
+      storage.getApplication(group.slug, app.slug),
+    ).resolves.toMatchObject({ company: "Acme Inc", title: "Senior SRE" });
+  });
+
+  it("rejects an empty company or title without changing anything", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+
+    await expect(
+      storage.updateApplicationDetails(group.slug, app.slug, {
+        company: "  ",
+        title: "Senior SRE",
+      }),
+    ).rejects.toThrow(/must not be empty/);
+    await expect(
+      storage.updateApplicationDetails(group.slug, app.slug, {
+        company: "Acme Inc",
+        title: "",
+      }),
+    ).rejects.toThrow(/must not be empty/);
+    await expect(
+      storage.getApplication(group.slug, app.slug),
+    ).resolves.toMatchObject({ company: "Acme Corp", title: "SRE" });
+  });
+
+  it("throws on an unknown application", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await expect(
+      storage.updateApplicationDetails(group.slug, "nope", {
+        company: "Acme",
+        title: "SRE",
+      }),
+    ).rejects.toThrow(/Application not found/);
+  });
+});
+
+describe("saveJobDescription", () => {
+  it("rewrites job.md verbatim without recording a revision", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await storage.saveBaseYaml(group.slug, VALID_RESUME);
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "original jd",
+    });
+    const revisionsBefore = await storage.listRevisions(
+      "resume",
+      `${group.slug}/${app.slug}`,
+    );
+
+    await storage.saveJobDescription(group.slug, app.slug, "updated jd\n");
+
+    await expect(
+      storage.getJobDescription(group.slug, app.slug),
+    ).resolves.toBe("updated jd\n");
+    await expect(
+      storage.listRevisions("resume", `${group.slug}/${app.slug}`),
+    ).resolves.toHaveLength(revisionsBefore.length);
+  });
+
+  it("throws on an unknown application", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await expect(
+      storage.saveJobDescription(group.slug, "nope", "jd"),
+    ).rejects.toThrow(/Application not found/);
+  });
+});
+
 describe("deleteGroup", () => {
   it("removes the group, its applications, base+resume revisions, and the dir", async () => {
     const storage = await LocalStorage.open(dir);

@@ -4,23 +4,30 @@ import { useEffect, useRef } from "react";
 import { indentWithTab } from "@codemirror/commands";
 import { yaml } from "@codemirror/lang-yaml";
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language";
-import { linter, lintGutter } from "@codemirror/lint";
+import { linter, lintGutter, type Diagnostic } from "@codemirror/lint";
 import { EditorView, keymap } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { basicSetup } from "codemirror";
+import type { Document } from "yaml";
 import type { z } from "zod";
 import { parseYaml, type YamlIssue } from "@/lib/schema/yaml";
 import { yamlSchemaCompletion } from "./completion";
 import { issuesToDiagnostics } from "./diagnostics";
 
-export interface YamlEditorProps {
+export interface YamlEditorProps<S extends z.ZodType = z.ZodType> {
   /** Document text at mount; later prop changes are ignored (the view owns the doc). */
   initialValue: string;
   /** Zod schema the document is validated against while typing. */
-  schema: z.ZodType;
+  schema: S;
   onChange?: (text: string) => void;
   /** Fires after each lint pass with the current issues (empty = valid). */
   onValidate?: (issues: YamlIssue[]) => void;
+  /**
+   * Extra diagnostics for lint passes where the document is schema-valid
+   * (M15 live provenance). These never reach `onValidate`, so they cannot
+   * block saving — keep them warnings, not errors.
+   */
+  lintExtras?: (data: z.output<S>, doc: Document, text: string) => Diagnostic[];
 }
 
 const LINT_DELAY_MS = 300;
@@ -136,17 +143,18 @@ const forgeTheme = EditorView.theme(
   { dark: true },
 );
 
-export function YamlEditor({
+export function YamlEditor<S extends z.ZodType>({
   initialValue,
   schema,
   onChange,
   onValidate,
-}: YamlEditorProps) {
+  lintExtras,
+}: YamlEditorProps<S>) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Latest props live in a ref so the EditorView is created exactly once.
-  const propsRef = useRef({ schema, onChange, onValidate });
+  const propsRef = useRef({ schema, onChange, onValidate, lintExtras });
   useEffect(() => {
-    propsRef.current = { schema, onChange, onValidate };
+    propsRef.current = { schema, onChange, onValidate, lintExtras };
   });
 
   useEffect(() => {
@@ -171,7 +179,13 @@ export function YamlEditor({
             const result = parseYaml(text, propsRef.current.schema);
             const issues = result.ok ? [] : result.issues;
             propsRef.current.onValidate?.(issues);
-            return issuesToDiagnostics(issues, text.length);
+            const diagnostics = issuesToDiagnostics(issues, text.length);
+            if (result.ok && propsRef.current.lintExtras) {
+              diagnostics.push(
+                ...propsRef.current.lintExtras(result.data, result.doc, text),
+              );
+            }
+            return diagnostics;
           },
           { delay: LINT_DELAY_MS },
         ),

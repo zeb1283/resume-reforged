@@ -3,7 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import { ResumeEditorClient } from "@/components/editor/resume-editor-client";
 import { PROVIDER_LIST, pickDefaultSelection } from "@/lib/llm/models";
 import type { ProviderId } from "@/lib/schema/settings";
+import { parseSourceMaterial } from "@/lib/schema/source";
 import { baseDocumentRef, getStorage } from "@/lib/storage";
+import { pdfDownloadName } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +21,12 @@ export default async function BaseEditorPage({
   const baseYaml = await storage.getBaseYaml(group.slug);
   // No base yet — nothing to edit; the group page explains how one appears.
   if (baseYaml === null) redirect(`/groups/${group.slug}`);
-  const [revisions, settings] = await Promise.all([
+  const [revisions, settings, sourceYaml] = await Promise.all([
     storage.listRevisions("base", baseDocumentRef(group.slug)),
     storage.getSettings(),
+    storage.getSourceYaml(),
   ]);
+  const source = parseSourceMaterial(sourceYaml);
   const providerKeys = Object.fromEntries(
     PROVIDER_LIST.map((p) => [p.id, Boolean(settings.apiKeys[p.id]?.trim())]),
   ) as Record<ProviderId, boolean>;
@@ -46,6 +50,8 @@ export default async function BaseEditorPage({
         revisions={revisions}
         providerKeys={providerKeys}
         initialSelection={pickDefaultSelection(settings, providerKeys)}
+        source={source.ok ? source.data : null}
+        downloadName={pdfDownloadName(group.name, "base")}
       />
     </main>
   );

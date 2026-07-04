@@ -31,6 +31,7 @@ import {
   baseDocumentRef,
   resumeDocumentRef,
   SOURCE_DOCUMENT_REF,
+  type ApplicationDetailsUpdate,
   type ApplicationMeta,
   type CreateApplicationInput,
   type DocumentKind,
@@ -196,6 +197,21 @@ export class LocalStorage implements Storage {
     return row ?? null;
   }
 
+  async renameGroup(slug: string, name: string): Promise<GroupMeta> {
+    const group = await this.requireGroup(slug);
+    const trimmed = name.trim();
+    if (trimmed === "") {
+      throw new Error("Group name must not be empty");
+    }
+    const updatedAt = new Date();
+    this.db
+      .update(groups)
+      .set({ name: trimmed, updatedAt })
+      .where(eq(groups.id, group.id))
+      .run();
+    return { ...group, name: trimmed, updatedAt };
+  }
+
   async deleteGroup(slug: string): Promise<void> {
     const group = await this.requireGroup(slug);
     const appSlugs = this.db
@@ -347,6 +363,40 @@ export class LocalStorage implements Storage {
 
   async getJobDescription(groupSlug: string, appSlug: string): Promise<string> {
     return fs.readFile(jobPath(this.dir, groupSlug, appSlug), "utf8");
+  }
+
+  async saveJobDescription(
+    groupSlug: string,
+    appSlug: string,
+    text: string,
+  ): Promise<void> {
+    const application = await this.requireApplication(groupSlug, appSlug);
+    await fs.writeFile(jobPath(this.dir, groupSlug, appSlug), text);
+    this.db
+      .update(applications)
+      .set({ updatedAt: new Date() })
+      .where(eq(applications.id, application.id))
+      .run();
+  }
+
+  async updateApplicationDetails(
+    groupSlug: string,
+    appSlug: string,
+    details: ApplicationDetailsUpdate,
+  ): Promise<ApplicationMeta> {
+    const application = await this.requireApplication(groupSlug, appSlug);
+    const company = details.company.trim();
+    const title = details.title.trim();
+    if (company === "" || title === "") {
+      throw new Error("Company and title must not be empty");
+    }
+    const updatedAt = new Date();
+    this.db
+      .update(applications)
+      .set({ company, title, updatedAt })
+      .where(eq(applications.id, application.id))
+      .run();
+    return { ...application, company, title, updatedAt };
   }
 
   async getBaseYaml(groupSlug: string): Promise<string | null> {

@@ -3,6 +3,7 @@ import {
   DeleteApplicationButton,
   DeleteGroupButton,
 } from "@/components/delete-controls";
+import { RenameGroupControl } from "@/components/edit-controls";
 import { PageHeader, StatusPill } from "@/components/forge";
 import { StatusSelect } from "@/components/status-select";
 import { Button } from "@/components/ui/button";
@@ -120,12 +121,7 @@ function GroupList({
           className="border-border bg-card overflow-hidden rounded-lg border"
         >
           <div className="border-border flex items-center gap-3 border-b px-[18px] py-3.5">
-            <Link
-              href={`/groups/${group.slug}`}
-              className="text-forge-heading text-sm font-semibold hover:underline"
-            >
-              {group.name}
-            </Link>
+            <RenameGroupControl slug={group.slug} name={group.name} />
             <span className="text-forge-ghost font-mono text-[11px]">
               {group.slug}
             </span>

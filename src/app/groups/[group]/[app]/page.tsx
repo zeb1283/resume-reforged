@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DeleteApplicationButton } from "@/components/delete-controls";
+import {
+  ApplicationTitleEditor,
+  JobDescriptionEditor,
+} from "@/components/edit-controls";
 import { StatusSelect } from "@/components/status-select";
 import { Button } from "@/components/ui/button";
 import { PROVIDER_LIST, pickDefaultSelection } from "@/lib/llm/models";
@@ -72,9 +76,12 @@ export default async function ApplicationPage({
             <span className="text-forge-muted">{application.slug}</span>
           </p>
           <div className="mt-2 flex items-center gap-3">
-            <h1 className="text-forge-heading text-xl font-semibold tracking-[-0.01em]">
-              {application.company} — {application.title}
-            </h1>
+            <ApplicationTitleEditor
+              groupSlug={group.slug}
+              appSlug={application.slug}
+              company={application.company}
+              title={application.title}
+            />
             <StatusSelect
               groupSlug={group.slug}
               appSlug={application.slug}
@@ -202,9 +209,11 @@ export default async function ApplicationPage({
               Stored verbatim as job.md.
             </p>
           </div>
-          <pre className="border-border text-forge-body max-h-96 overflow-auto rounded-md border px-3 py-2.5 text-sm whitespace-pre-wrap">
-            {jobDescription}
-          </pre>
+          <JobDescriptionEditor
+            groupSlug={group.slug}
+            appSlug={application.slug}
+            jobDescription={jobDescription}
+          />
         </div>
       </div>
     </main>

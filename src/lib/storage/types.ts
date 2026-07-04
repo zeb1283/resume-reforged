@@ -79,6 +79,11 @@ export interface CreateApplicationInput {
   jobDescription: string;
 }
 
+export interface ApplicationDetailsUpdate {
+  company: string;
+  title: string;
+}
+
 /**
  * All reads/writes of YAML documents, groups, revisions, and settings go
  * through this interface. UI and API code must never touch fs or drizzle
@@ -107,6 +112,12 @@ export interface Storage {
   listGroups(): Promise<GroupMeta[]>;
   getGroup(slug: string): Promise<GroupMeta | null>;
   /**
+   * Rename a group's display name. Slugs are immutable — they are directory
+   * names and revision documentRefs — so only the name changes. Throws if the
+   * group doesn't exist or the name is empty.
+   */
+  renameGroup(slug: string, name: string): Promise<GroupMeta>;
+  /**
    * Delete a group and everything under it: all its applications, the base
    * resume, every base/resume revision, and the on-disk group directory.
    * Throws if the group doesn't exist.
@@ -134,6 +145,26 @@ export interface Storage {
   deleteApplication(groupSlug: string, appSlug: string): Promise<void>;
   /** The job description pasted at application creation (job.md). */
   getJobDescription(groupSlug: string, appSlug: string): Promise<string>;
+  /**
+   * Rewrite job.md with an updated job description (stored verbatim). No
+   * revision snapshot — job.md is not a YAML document. Throws if the
+   * application doesn't exist.
+   */
+  saveJobDescription(
+    groupSlug: string,
+    appSlug: string,
+    text: string,
+  ): Promise<void>;
+  /**
+   * Update an application's display company/title. The slug is immutable —
+   * it's a directory name and part of revision documentRefs. Throws if the
+   * application doesn't exist or either field is empty.
+   */
+  updateApplicationDetails(
+    groupSlug: string,
+    appSlug: string,
+    details: ApplicationDetailsUpdate,
+  ): Promise<ApplicationMeta>;
 
   /** Raw text of a group's base.yaml, or null while the group has no base yet. */
   getBaseYaml(groupSlug: string): Promise<string | null>;
