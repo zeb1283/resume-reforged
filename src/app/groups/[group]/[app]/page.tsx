@@ -105,8 +105,8 @@ export default async function ApplicationPage({
             <div className="forge-micro text-forge-ghost">Tailored resume</div>
             <p className="text-forge-faint mt-1.5 text-[13px] leading-[1.55]">
               {resumeYaml !== null
-                ? "Every edit and regeneration saves a new revision — nothing is lost."
-                : "Pick a model and generate a resume tailored to this job description from your source material."}
+                ? "Every edit and regeneration saves a new revision."
+                : "Generate a resume tailored to this job description from your source material."}
             </p>
           </div>
           <TailorPanel

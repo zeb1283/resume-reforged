@@ -60,7 +60,7 @@ export function FinalizePanel({
           ? {
               tone: "ok",
               message:
-                "Group base updated — new applications in this group will branch from this resume. The previous base stays in the base's revision history.",
+                "Group base updated — the previous base stays in its revision history.",
             }
           : { tone: "error", message: result.error },
       );
@@ -119,10 +119,7 @@ export function FinalizePanel({
           ))}
         </ul>
       ) : (
-        <p className="text-forge-faint text-[13px]">
-          No finalized PDFs yet. Finalizing locks the current revision and
-          renders it to a print-ready PDF.
-        </p>
+        <p className="text-forge-faint text-[13px]">No finalized PDFs yet.</p>
       )}
     </div>
   );

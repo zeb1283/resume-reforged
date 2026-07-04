@@ -27,8 +27,7 @@ export default function Error({
           This page hit an unexpected error
         </h1>
         <p className="text-forge-faint mt-1.5 text-[13px] leading-[1.55]">
-          Your data is safe — nothing on disk was changed. Try again, or head
-          back to the dashboard.
+          Your data is safe — nothing on disk was changed.
         </p>
         {error.message ? (
           <pre className="border-border bg-forge-inset text-forge-faint mt-3.5 max-h-32 overflow-auto rounded-md border px-3 py-2.5 font-mono text-[11px] leading-[1.6] whitespace-pre-wrap">

@@ -20,9 +20,10 @@ export interface ProviderInfo {
 }
 
 /**
- * Model IDs verified against each provider's current docs on 2026-06-10
+ * Model IDs verified against each provider's current docs on 2026-07-04
  * (Anthropic models overview, OpenAI models docs, Gemini API models/changelog).
  * IDs are exact strings — no date suffixes, no invented variants.
+ * Claude Fable 5 is deliberately left out (owner's call, 2026-07-04).
  */
 export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
   anthropic: {
@@ -31,7 +32,7 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     keyPlaceholder: "sk-ant-…",
     models: [
       { id: "claude-opus-4-8", label: "Claude Opus 4.8" },
-      { id: "claude-sonnet-4-6", label: "Claude Sonnet 4.6" },
+      { id: "claude-sonnet-5", label: "Claude Sonnet 5" },
       { id: "claude-haiku-4-5", label: "Claude Haiku 4.5" },
     ],
     defaultModel: "claude-opus-4-8",

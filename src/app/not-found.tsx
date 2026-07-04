@@ -12,8 +12,7 @@ export default function NotFound() {
           Nothing here
         </h1>
         <p className="text-forge-faint mt-1.5 text-[13px] leading-[1.55]">
-          That group, application, or page doesn&apos;t exist — it may have been
-          renamed, deleted, or never created.
+          That group, application, or page doesn&apos;t exist.
         </p>
         <div className="mt-4">
           <Button render={<Link href="/" />}>Back to dashboard</Button>

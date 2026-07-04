@@ -23,12 +23,12 @@ describe("model catalog", () => {
     expect(isKnownModel("openai", "claude-opus-4-8")).toBe(false);
   });
 
-  // The spec pins exact model IDs (verified 2026-06-10). This guards against
+  // The spec pins exact model IDs (verified 2026-07-04). This guards against
   // accidental "helpful" edits like appending date suffixes.
   it("pins the exact Anthropic model ids", () => {
     expect(PROVIDERS.anthropic.models.map((m) => m.id)).toEqual([
       "claude-opus-4-8",
-      "claude-sonnet-4-6",
+      "claude-sonnet-5",
       "claude-haiku-4-5",
     ]);
   });

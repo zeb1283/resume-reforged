@@ -93,6 +93,18 @@ document is valid and has changes), **Ctrl+F** opens find/replace (with replace-
 instead of Ctrl on macOS.) If you try to navigate away — or close the tab — with unsaved
 changes, the editor asks for confirmation first.
 
+**Add accomplishment** (source intake). Did something at work worth remembering? On the
+source page, hit **Add accomplishment**: pick which container the bullets belong to — any
+work position, project, or extra already in your source — write a plain-text description of
+what you did, and pick a provider/model. The LLM drafts resume-style bullets **strictly from
+your description** (the same anti-embellishment rule as tailoring, in the other direction:
+no invented metrics, tech, or outcomes — if you didn't write it, it won't appear). You then
+review the drafts — edit the wording, adjust the skill tags, untick any you don't want —
+and **Accept** appends them to the chosen container with fresh stable bullet ids, saved as
+a normal source revision (comments and ordering in your hand-edited YAML survive). Intake
+works on the *saved* source, so the button expects a clean editor; accepting is blocked
+while you have unsaved changes.
+
 The home page is the **dashboard**: it lists your role groups and the applications inside
 each, and is where you create groups and applications. **New application** asks for the
 company, job title, and pasted job description, then either starts a new role group or
@@ -221,8 +233,9 @@ with provenance checking and streaming generation), edit any document in a valid
 editor with live PDF preview and full revision history (view/restore), finalize to a
 revision-locked one-page PDF or promote a resume to the group's base, fit an overflowing
 resume back to one page (no-AI auto-fit or an LLM trim pass), and track each application's
-status through a pipeline with a by-status dashboard board. Everything runs locally with the
-"Forge" dark UI, and PDF is the only output format.
+status through a pipeline with a by-status dashboard board. Source intake turns a free-text
+"what did you do?" into reviewed, provenance-ready source bullets. Everything runs locally
+with the "Forge" dark UI, and PDF is the only output format.
 
 The one deferred item is optional in-app **git sync** (auto-committing the data directory on
 every save) — until then, the data dir is plain files you can version-control yourself. App-

@@ -42,7 +42,7 @@ export default async function DashboardPage({
       <div className="mx-auto flex max-w-[880px] flex-col gap-5 px-8 py-9">
         <PageHeader
           title="Role groups"
-          description="One source of truth, many tailored views. Each group holds a base resume; each application branches it for one job."
+          description="Each group holds a base resume; applications branch from it for a specific job."
           action={
             <Button render={<Link href="/applications/new" />}>
               + New application
@@ -106,8 +106,7 @@ function GroupList({
           No role groups yet
         </p>
         <p className="text-forge-faint mt-1.5 text-[13px] leading-[1.55]">
-          Start with “+ New application”: paste a job description and it creates
-          your first group — or create an empty group below.
+          Create one with “+ New application”, or add an empty group below.
         </p>
       </div>
     );
@@ -157,18 +156,13 @@ function GroupList({
               >
                 <Link
                   href={`/groups/${group.slug}/${app.slug}`}
-                  className="flex min-w-0 flex-1 items-center gap-3.5"
+                  className="min-w-0 flex-1 truncate text-[13px]"
                 >
-                  <span className="text-forge-blue w-[150px] shrink-0 font-mono text-[11.5px]">
-                    {app.slug}
+                  <span className="text-forge-heading font-semibold">
+                    {app.company}
                   </span>
-                  <span className="text-forge-body truncate text-[13px]">
-                    <span className="text-forge-heading font-semibold">
-                      {app.company}
-                    </span>
-                    {" — "}
-                    {app.title}
-                  </span>
+                  {" — "}
+                  <span className="text-forge-body">{app.title}</span>
                 </Link>
                 <span
                   className="text-forge-ghost font-mono text-[10px]"
@@ -204,8 +198,7 @@ function StatusBoard({ applications }: { applications: ApplicationMeta[] }) {
           No applications yet
         </p>
         <p className="text-forge-faint mt-1.5 text-[13px] leading-[1.55]">
-          Create one with “+ New application”, then move it through the pipeline
-          as you apply and interview.
+          Create one with “+ New application”.
         </p>
       </div>
     );

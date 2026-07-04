@@ -17,15 +17,28 @@ export interface DrawerGroup {
   apps: DrawerApp[];
 }
 
+interface Crumb {
+  label: string;
+  /** Omitted for the current page — only earlier segments are clickable. */
+  href?: string;
+}
+
 /** `resume-reforged / <segment> / …`, derived from the current path. */
-function crumbSegments(pathname: string): string[] {
-  if (pathname === "/") return ["dashboard"];
+function crumbSegments(pathname: string): Crumb[] {
+  if (pathname === "/") return [{ label: "dashboard" }];
   const parts = pathname.split("/").filter(Boolean);
   if (parts[0] === "groups") {
-    return parts.slice(1).map((p) => (p === "base" ? "base.yaml" : p));
+    const segments = parts.slice(1);
+    return segments.map((p, i) => ({
+      label: p === "base" ? "base.yaml" : p,
+      href:
+        i === segments.length - 1
+          ? undefined
+          : "/" + parts.slice(0, i + 2).join("/"),
+    }));
   }
-  if (parts[0] === "source") return ["source.yaml"];
-  return parts;
+  if (parts[0] === "source") return [{ label: "source.yaml" }];
+  return parts.map((p) => ({ label: p }));
 }
 
 export function AppShell({
@@ -66,19 +79,27 @@ export function AppShell({
           aria-label="Breadcrumb"
           className="text-forge-ghost font-mono text-[11.5px]"
         >
-          resume-reforged
+          <Link href="/" className="hover:text-forge-muted">
+            resume-reforged
+          </Link>
           {segments.map((segment, i) => (
             <span key={i}>
               <span className="text-forge-border-hover"> / </span>
-              <span
-                className={
-                  i === segments.length - 1
-                    ? "text-forge-muted"
-                    : "text-forge-ghost"
-                }
-              >
-                {segment}
-              </span>
+              {segment.href ? (
+                <Link href={segment.href} className="text-forge-ghost hover:text-forge-muted">
+                  {segment.label}
+                </Link>
+              ) : (
+                <span
+                  className={
+                    i === segments.length - 1
+                      ? "text-forge-muted"
+                      : "text-forge-ghost"
+                  }
+                >
+                  {segment.label}
+                </span>
+              )}
             </span>
           ))}
         </nav>

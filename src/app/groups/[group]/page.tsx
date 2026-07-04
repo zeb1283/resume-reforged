@@ -73,18 +73,13 @@ export default async function GroupPage({
               >
                 <Link
                   href={`/groups/${group.slug}/${app.slug}`}
-                  className="flex min-w-0 flex-1 items-center gap-3.5"
+                  className="min-w-0 flex-1 truncate text-[13px]"
                 >
-                  <span className="text-forge-blue w-[150px] shrink-0 font-mono text-[11.5px]">
-                    {app.slug}
+                  <span className="text-forge-heading font-semibold">
+                    {app.company}
                   </span>
-                  <span className="text-forge-body truncate text-[13px]">
-                    <span className="text-forge-heading font-semibold">
-                      {app.company}
-                    </span>
-                    {" — "}
-                    {app.title}
-                  </span>
+                  {" — "}
+                  <span className="text-forge-body">{app.title}</span>
                 </Link>
                 <StatusPill status={app.status} />
                 <DeleteApplicationButton

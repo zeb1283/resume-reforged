@@ -163,15 +163,24 @@ function stripConstraints(node: unknown): unknown {
   return result;
 }
 
-// Exported for the regression tests. Mirrors the AI SDK's own zod-4
-// conversion options, then strips the constraint keywords above.
-export const generationWireSchema = stripConstraints(
-  z.toJSONSchema(generationSchema, {
-    target: "draft-7",
-    io: "input",
-    reused: "inline",
-  }),
-) as JSONSchema7;
+/**
+ * A zod schema converted for the wire: mirrors the AI SDK's own zod-4
+ * conversion options, then strips the constraint keywords above. Every
+ * structured-output schema sent to a provider (tailoring, trimming, intake)
+ * must go through this — zod still validates the parsed output locally.
+ */
+export function toWireSchema(schema: z.ZodType): JSONSchema7 {
+  return stripConstraints(
+    z.toJSONSchema(schema, {
+      target: "draft-7",
+      io: "input",
+      reused: "inline",
+    }),
+  ) as JSONSchema7;
+}
+
+// Exported for the regression tests.
+export const generationWireSchema = toWireSchema(generationSchema);
 
 const resumeOutput = Output.object({
   schema: jsonSchema<GeneratedResume>(generationWireSchema, {
