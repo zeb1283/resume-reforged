@@ -24,7 +24,8 @@ export function issuesToDiagnostics(
   });
 }
 
-const FLAG_MESSAGES: Record<ProvenanceFlag["reason"], string> = {
+/** Human-readable explanations per provenance reason (also shown by the M17 form). */
+export const FLAG_MESSAGES: Record<ProvenanceFlag["reason"], string> = {
   "missing-source-id":
     "no sourceId — this bullet cannot be traced to your source material",
   "unknown-source-id": "sourceId not found in your source material",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Document } from "yaml";
 import {
   autoFitResume,
@@ -14,6 +14,11 @@ import {
   formatPath,
   provenanceDiagnostics,
 } from "@/components/editor/diagnostics";
+import { DocumentForm } from "@/components/editor/document-form";
+import {
+  EditorTabs,
+  type EditorTabView,
+} from "@/components/editor/editor-tabs";
 import {
   RevisionHistory,
   type SnapshotView,
@@ -30,7 +35,7 @@ import { checkProvenance } from "@/lib/llm/provenance";
 import { resumeSchema, type Resume } from "@/lib/schema/resume";
 import type { ProviderId } from "@/lib/schema/settings";
 import type { SourceMaterial } from "@/lib/schema/source";
-import type { YamlIssue } from "@/lib/schema/yaml";
+import { parseYaml, type YamlIssue } from "@/lib/schema/yaml";
 import type { DocumentTarget, RevisionMeta } from "@/lib/storage";
 
 interface PreviewState {
@@ -106,9 +111,42 @@ export function ResumeEditorClient({
   // Live provenance (M15): recomputed by lintExtras on every valid lint pass.
   const [provenanceCount, setProvenanceCount] = useState(0);
 
+  const [view, setView] = useState<EditorTabView>("yaml");
+
+  // In form view the editor is unmounted, so validation and provenance run
+  // here instead of in its lint pass — synchronously per form edit.
+  const formState = useMemo(() => {
+    if (view !== "form") return null;
+    const parsed = parseYaml(text, resumeSchema);
+    return {
+      data: parsed.doc.toJS() as unknown,
+      issues: parsed.ok ? [] : parsed.issues,
+      flags:
+        parsed.ok && source !== null ? checkProvenance(parsed.data, source) : [],
+    };
+  }, [view, text, source]);
+  const effectiveIssues =
+    view === "form" && formState ? formState.issues : issues;
+  const flaggedCount =
+    view === "form" && formState ? formState.flags.length : provenanceCount;
+
   const dirty = text !== lastSavedText;
-  const valid = issues !== null && issues.length === 0;
+  const valid = effectiveIssues !== null && effectiveIssues.length === 0;
   const lineCount = text.split("\n").length;
+
+  // Switching to YAML remounts the editor on the form's current text;
+  // switching to Form is blocked (tab disabled) while the YAML is invalid.
+  function selectView(next: EditorTabView) {
+    if (next === view) return;
+    if (next === "form") {
+      if (!valid) return;
+      setView("form");
+      return;
+    }
+    setDoc((previous) => ({ text, version: previous.version + 1 }));
+    setIssues(formState ? formState.issues : null);
+    setView("yaml");
+  }
 
   useUnsavedChangesGuard(dirty);
 
@@ -132,7 +170,7 @@ export function ResumeEditorClient({
   // Debounced live preview: render only documents the lint pass validated.
   // Invalid YAML schedules nothing, so the last good preview stays up.
   useEffect(() => {
-    if (issues === null || issues.length > 0) return;
+    if (effectiveIssues === null || effectiveIssues.length > 0) return;
     const timer = setTimeout(async () => {
       const seq = ++renderSeqRef.current;
       setRendering(true);
@@ -178,7 +216,7 @@ export function ResumeEditorClient({
       }
     }, RENDER_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [text, issues]);
+  }, [text, effectiveIssues]);
 
   useEffect(
     () => () => {
@@ -290,9 +328,12 @@ export function ResumeEditorClient({
       {/* editor panel */}
       <div className="border-border bg-card flex min-h-0 flex-col rounded-lg border">
         <div className="border-border flex items-center justify-between gap-3 border-b pr-2 pl-1.5">
-          <div className="text-forge-heading border-forge-orange-logo border-b-2 px-3.5 py-3 font-mono text-[11.5px]">
-            {fileName}
-          </div>
+          <EditorTabs
+            view={view}
+            fileName={fileName}
+            formDisabled={view === "yaml" && !valid}
+            onSelect={selectView}
+          />
           <Button
             size="sm"
             onClick={handleSave}
@@ -303,19 +344,33 @@ export function ResumeEditorClient({
           </Button>
         </div>
 
-        <div className="min-h-0 flex-1 px-2 py-3">
-          <YamlEditor
-            key={doc.version}
-            initialValue={doc.text}
-            schema={resumeSchema}
-            onChange={setText}
-            onValidate={setIssues}
-            lintExtras={lintExtras}
-          />
-        </div>
+        {view === "form" && formState ? (
+          <div className="min-h-0 flex-1 overflow-auto px-3 py-3">
+            <DocumentForm
+              key={doc.version}
+              schema={resumeSchema}
+              text={text}
+              data={formState.data}
+              issues={formState.issues}
+              provenance={formState.flags}
+              onEdit={setText}
+            />
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1 px-2 py-3">
+            <YamlEditor
+              key={doc.version}
+              initialValue={doc.text}
+              schema={resumeSchema}
+              onChange={setText}
+              onValidate={setIssues}
+              lintExtras={lintExtras}
+            />
+          </div>
+        )}
 
-        {issues !== null && issues.length > 0 ? (
-          <IssueList issues={issues} />
+        {effectiveIssues !== null && effectiveIssues.length > 0 ? (
+          <IssueList issues={effectiveIssues} />
         ) : null}
         {serverIssues !== null ? (
           <div className="border-border border-t px-4 py-2.5">
@@ -327,7 +382,7 @@ export function ResumeEditorClient({
         ) : null}
 
         <div className="border-border flex items-center gap-4 border-t px-4 py-2.5">
-          {issues === null ? (
+          {effectiveIssues === null ? (
             <span className="text-forge-ghost font-mono text-[11px]">
               validating…
             </span>
@@ -337,17 +392,17 @@ export function ResumeEditorClient({
             </span>
           ) : (
             <span className="text-destructive font-mono text-[11px]">
-              {issues.length} problem{issues.length === 1 ? "" : "s"} — fix
-              before saving
+              {effectiveIssues.length} problem
+              {effectiveIssues.length === 1 ? "" : "s"} — fix before saving
             </span>
           )}
           <span className="text-forge-ghost font-mono text-[11px]">
-            YAML · {lineCount} lines
+            {view === "form" ? "Form" : "YAML"} · {lineCount} lines
           </span>
-          {valid && source !== null && provenanceCount > 0 ? (
+          {valid && source !== null && flaggedCount > 0 ? (
             <span className="text-forge-warn-text ml-auto font-mono text-[11px]">
-              ⚠ {provenanceCount} unsourced bullet
-              {provenanceCount === 1 ? "" : "s"}
+              ⚠ {flaggedCount} unsourced bullet
+              {flaggedCount === 1 ? "" : "s"}
             </span>
           ) : null}
         </div>

@@ -1,8 +1,9 @@
 import type { z } from "zod";
 
-// Zod-schema introspection for editor autocomplete (M12). Everything here is
-// derived from the same schemas that drive validation, so suggestions can
-// never drift from what parseYaml accepts. Pure and client-safe.
+// Zod-schema introspection for editor autocomplete (M12) and the structured
+// form editor (M17). Everything here is derived from the same schemas that
+// drive validation, so suggestions can never drift from what parseYaml
+// accepts. Pure and client-safe.
 
 /** Shape category of a key's value, used to pick an insertion template. */
 export type SchemaKeyKind = "scalar" | "object" | "objectList" | "scalarList";
@@ -139,6 +140,47 @@ export function entrySkeleton(
   if (!target || kindOf(target) !== "objectList") return null;
   const lines = requiredLines(unwrap(defOf(target).element!), 0);
   return lines.length > 0 ? lines : null;
+}
+
+/**
+ * A blank JS value for one new entry of the object list at `path`: required
+ * keys only, recursively, with "" for strings (0 for numbers), [""] for
+ * required scalar lists, and one nested blank entry for required object
+ * lists. The form editor inserts this and lets validation prompt the user to
+ * fill it in. Null when `path` isn't a list of objects.
+ */
+export function emptyEntry(
+  root: z.ZodType,
+  path: (string | number)[],
+): Record<string, unknown> | null {
+  const target = schemaAtPath(root, path);
+  if (!target || kindOf(target) !== "objectList") return null;
+  return emptyObject(unwrap(defOf(target).element!), 0);
+}
+
+function emptyObject(
+  objectSchema: z.ZodType,
+  depth: number,
+): Record<string, unknown> {
+  const value: Record<string, unknown> = {};
+  if (depth >= MAX_SKELETON_DEPTH) return value;
+  const shape = defOf(objectSchema).shape;
+  if (!shape) return value;
+  for (const [key, field] of Object.entries(shape)) {
+    if (!isRequired(field)) continue;
+    const unwrapped = unwrap(field);
+    const kind = kindOf(unwrapped);
+    if (kind === "object") {
+      value[key] = emptyObject(unwrapped, depth + 1);
+    } else if (kind === "objectList") {
+      value[key] = [emptyObject(unwrap(defOf(unwrapped).element!), depth + 1)];
+    } else if (kind === "scalarList") {
+      value[key] = [""];
+    } else {
+      value[key] = defOf(unwrapped).type === "number" ? 0 : "";
+    }
+  }
+  return value;
 }
 
 function requiredLines(objectSchema: z.ZodType, depth: number): string[] {

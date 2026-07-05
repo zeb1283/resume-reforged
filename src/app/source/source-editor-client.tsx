@@ -1,10 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { YamlEditor } from "@/components/editor/yaml-editor";
+import { DocumentForm } from "@/components/editor/document-form";
+import { EditorTabs, type EditorTabView } from "@/components/editor/editor-tabs";
 import {
   RevisionHistory,
   type SnapshotView,
@@ -17,7 +19,7 @@ import {
 import type { ProviderId } from "@/lib/schema/settings";
 import { sourceMaterialSchema } from "@/lib/schema/source";
 import type { IntakeContainer } from "@/lib/schema/source-intake";
-import type { YamlIssue } from "@/lib/schema/yaml";
+import { parseYaml, type YamlIssue } from "@/lib/schema/yaml";
 import type { RevisionMeta } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { getRevisionSnapshot, restoreSourceRevision, saveSource } from "./actions";
@@ -53,11 +55,38 @@ export function SourceEditorClient({
   const [busyRevisionId, setBusyRevisionId] = useState<string | null>(null);
   const [rightPanel, setRightPanel] = useState<RightPanel>(null);
   const [intakeNotice, setIntakeNotice] = useState<string | null>(null);
+  const [view, setView] = useState<EditorTabView>("yaml");
+
+  // In form view the editor is unmounted, so validation runs here instead of
+  // in its lint pass — synchronously, since every form edit re-parses anyway.
+  const formState = useMemo(() => {
+    if (view !== "form") return null;
+    const parsed = parseYaml(text, sourceMaterialSchema);
+    return {
+      data: parsed.doc.toJS() as unknown,
+      issues: parsed.ok ? [] : parsed.issues,
+    };
+  }, [view, text]);
+  const effectiveIssues = view === "form" && formState ? formState.issues : issues;
 
   // The starter template is shown before any save exists — allow saving it as-is.
   const dirty = text !== lastSavedText || revisions.length === 0;
-  const valid = issues !== null && issues.length === 0;
+  const valid = effectiveIssues !== null && effectiveIssues.length === 0;
   const lineCount = text.split("\n").length;
+
+  // Switching to YAML remounts the editor on the form's current text;
+  // switching to Form is blocked (tab disabled) while the YAML is invalid.
+  function selectView(next: EditorTabView) {
+    if (next === view) return;
+    if (next === "form") {
+      if (!valid) return;
+      setView("form");
+      return;
+    }
+    setDoc((previous) => ({ text, version: previous.version + 1 }));
+    setIssues(formState ? formState.issues : null);
+    setView("yaml");
+  }
 
   // Guard only real unsaved edits — the never-saved starter template makes
   // `dirty` true on first visit, and leaving that page loses nothing.
@@ -160,11 +189,12 @@ export function SourceEditorClient({
         {/* editor panel */}
         <div className="border-border bg-card flex min-h-0 flex-col rounded-lg border">
           <div className="border-border flex items-center justify-between gap-3 border-b pr-2 pl-1.5">
-            <div className="flex items-center">
-              <div className="text-forge-heading border-forge-orange-logo border-b-2 px-3.5 py-3 font-mono text-[11.5px]">
-                source.yaml
-              </div>
-            </div>
+            <EditorTabs
+              view={view}
+              fileName="source.yaml"
+              formDisabled={view === "yaml" && !valid}
+              onSelect={selectView}
+            />
             <div className="flex items-center gap-2">
               <Button
                 size="sm"
@@ -193,18 +223,31 @@ export function SourceEditorClient({
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 px-2 py-3">
-            <YamlEditor
-              key={doc.version}
-              initialValue={doc.text}
-              schema={sourceMaterialSchema}
-              onChange={setText}
-              onValidate={setIssues}
-            />
-          </div>
+          {view === "form" && formState ? (
+            <div className="min-h-0 flex-1 overflow-auto px-3 py-3">
+              <DocumentForm
+                key={doc.version}
+                schema={sourceMaterialSchema}
+                text={text}
+                data={formState.data}
+                issues={formState.issues}
+                onEdit={setText}
+              />
+            </div>
+          ) : (
+            <div className="min-h-0 flex-1 px-2 py-3">
+              <YamlEditor
+                key={doc.version}
+                initialValue={doc.text}
+                schema={sourceMaterialSchema}
+                onChange={setText}
+                onValidate={setIssues}
+              />
+            </div>
+          )}
 
-          {issues !== null && issues.length > 0 ? (
-            <IssueList issues={issues} />
+          {effectiveIssues !== null && effectiveIssues.length > 0 ? (
+            <IssueList issues={effectiveIssues} />
           ) : null}
           {serverIssues !== null ? (
             <div className="border-border border-t px-4 py-2.5">
@@ -216,7 +259,7 @@ export function SourceEditorClient({
           ) : null}
 
           <div className="border-border flex items-center gap-4 border-t px-4 py-2.5">
-            {issues === null ? (
+            {effectiveIssues === null ? (
               <span className="text-forge-ghost font-mono text-[11px]">
                 validating…
               </span>
@@ -226,12 +269,12 @@ export function SourceEditorClient({
               </span>
             ) : (
               <span className="text-destructive font-mono text-[11px]">
-                {issues.length} problem{issues.length === 1 ? "" : "s"} — fix
-                before saving
+                {effectiveIssues.length} problem
+                {effectiveIssues.length === 1 ? "" : "s"} — fix before saving
               </span>
             )}
             <span className="text-forge-ghost font-mono text-[11px]">
-              YAML · {lineCount} lines
+              {view === "form" ? "Form" : "YAML"} · {lineCount} lines
             </span>
             {intakeNotice !== null ? (
               <span className="text-forge-green font-mono text-[11px]">

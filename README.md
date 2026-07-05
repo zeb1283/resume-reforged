@@ -93,6 +93,19 @@ document is valid and has changes), **Ctrl+F** opens find/replace (with replace-
 instead of Ctrl on macOS.) If you try to navigate away — or close the tab — with unsaved
 changes, the editor asks for confirmation first.
 
+**Form editing.** Every editor (source, base resume, tailored resume) has a **Form** tab
+next to the YAML one — same document, two views. The form is generated from the same
+schemas that validate the YAML: collapsible sections in document order, entry cards for
+work/education/projects/skills/extras (click a card to expand its fields), and add /
+remove / reorder (↑↓) buttons on every list. Bullets get compact rows: the text, its
+stable id (source) or `sourceId` (resume) shown as a read-only badge, skill tags, and —
+on resumes — a live ⚠ flag on any bullet that doesn't trace to your source material.
+New source bullets get an id minted automatically from their text. Edits write straight
+through to the underlying YAML (comments and key order in hand-edited files survive), so
+you can flip between tabs freely — the Form tab just disables itself while the YAML has
+errors, and clearing a required field shows the same validation error inline until you
+fix it. Save, Ctrl+S, revisions, and the live PDF preview work identically in both views.
+
 **Add accomplishment** (source intake). Did something at work worth remembering? On the
 source page, hit **Add accomplishment**: pick which container the bullets belong to — any
 work position, project, or extra already in your source — write a plain-text description of
@@ -230,12 +243,13 @@ The local v1 is feature-complete end to end: maintain your source material, crea
 groups and applications (start a new group or branch from an existing base), tailor a resume
 from your source material with the provider/model of your choice (anti-embellishment pipeline
 with provenance checking and streaming generation), edit any document in a validating YAML
-editor with live PDF preview and full revision history (view/restore), finalize to a
-revision-locked one-page PDF or promote a resume to the group's base, fit an overflowing
-resume back to one page (no-AI auto-fit or an LLM trim pass), and track each application's
-status through a pipeline with a by-status dashboard board. Source intake turns a free-text
-"what did you do?" into reviewed, provenance-ready source bullets. Everything runs locally
-with the "Forge" dark UI, and PDF is the only output format.
+editor (or an equivalent structured form) with live PDF preview and full revision history
+(view/restore), finalize to a revision-locked one-page PDF or promote a resume to the
+group's base, fit an overflowing resume back to one page (no-AI auto-fit or an LLM trim
+pass), and track each application's status through a pipeline with a by-status dashboard
+board. Source intake turns a free-text "what did you do?" into reviewed, provenance-ready
+source bullets. Everything runs locally with the "Forge" dark UI, and PDF is the only
+output format.
 
 The one deferred item is optional in-app **git sync** (auto-committing the data directory on
 every save) — until then, the data dir is plain files you can version-control yourself. App-
