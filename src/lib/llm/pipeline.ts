@@ -77,6 +77,7 @@ Bullet wording (the template fits about 115 characters per bullet line):
 - Avoid orphan lines: a bullet of roughly 120-160 characters wraps just one to three words onto the second line, which reads as sloppy and wastes a full line. Tighten it under 110 characters, or only go to two lines when the second line will be at least half full (roughly 170+ characters).
 - Structure each bullet as action verb + what you did + outcome, keeping the source bullet's facts and numbers exactly.
 - Start every bullet with a strong action verb - past tense for past roles, present tense for a current role. Never open with "Responsible for", "Helped", "Worked on", or a first-person pronoun, and avoid starting adjacent bullets in the same position with the same verb.
+- Match the job description's terminology: where the job description spells out a term the source material abbreviates (or vice versa), use the job description's form; write both forms together ("Amazon Web Services (AWS)") only when the source material contains both.
 - Cut filler when tightening: articles where natural, adverbs, and empty intensifiers ("successfully", "various", "highly") go first; facts never do.`;
 
 export interface TailorInput {

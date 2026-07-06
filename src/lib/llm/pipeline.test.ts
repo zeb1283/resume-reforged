@@ -410,6 +410,10 @@ describe("tailorResume", () => {
     expect(TAILORING_SYSTEM_PROMPT).toContain("2-4 skill groups");
     expect(TAILORING_SYSTEM_PROMPT).toContain("8-15 keywords");
     expect(TAILORING_SYSTEM_PROMPT).toContain("Amazon Web Services (AWS)");
+    // M21: bullet/summary acronym guidance mirrors the JD's terminology.
+    expect(TAILORING_SYSTEM_PROMPT).toContain(
+      "Match the job description's terminology",
+    );
   });
 });
 

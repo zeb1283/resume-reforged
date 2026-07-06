@@ -11,6 +11,7 @@ import {
   trimResumeWithAi,
 } from "@/app/groups/[group]/editor-actions";
 import {
+  dateDiagnostics,
   formatPath,
   provenanceDiagnostics,
   skillProvenanceDiagnostics,
@@ -34,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { PROVIDER_LIST } from "@/lib/llm/models";
 import { checkProvenance, checkSkillProvenance } from "@/lib/llm/provenance";
+import { dateConsistencyFlags } from "@/lib/schema/dates";
 import type { JobKeywords } from "@/lib/schema/keywords";
 import { resumeSchema, type Resume } from "@/lib/schema/resume";
 import type { ProviderId } from "@/lib/schema/settings";
@@ -180,6 +182,7 @@ export function ResumeEditorClient({
       return [
         ...provenanceDiagnostics(flags, doc, docText.length),
         ...skillProvenanceDiagnostics(skillFlags, doc, docText.length),
+        ...dateDiagnostics(dateConsistencyFlags(data), doc, docText.length),
       ];
     },
     [source],

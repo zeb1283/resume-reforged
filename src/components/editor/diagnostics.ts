@@ -4,6 +4,7 @@ import type {
   ProvenanceFlag,
   SkillProvenanceFlag,
 } from "@/lib/llm/provenance";
+import type { DateFlag } from "@/lib/schema/dates";
 import { rangeForPath, type YamlIssue } from "@/lib/schema/yaml";
 
 /**
@@ -95,6 +96,27 @@ export function skillProvenanceDiagnostics(
       severity: "warning",
       message: `Unsourced skill keyword “${flag.keyword}” — not found in your source skills or bullet tags`,
     });
+  }
+  return diagnostics;
+}
+
+/**
+ * Warning diagnostics on dates whose format is inconsistent within their
+ * section (M21). Anchored on the offending date node; `severity: "warning"`
+ * so lintExtras never blocks a save (M15 rule).
+ */
+export function dateDiagnostics(
+  flags: DateFlag[],
+  doc: Document,
+  docLength: number,
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const flag of flags) {
+    const range = rangeForPath(doc, flag.path);
+    if (!range) continue;
+    const from = Math.min(range[0], docLength);
+    const to = Math.min(Math.max(range[1], from), docLength);
+    diagnostics.push({ from, to, severity: "warning", message: flag.message });
   }
   return diagnostics;
 }

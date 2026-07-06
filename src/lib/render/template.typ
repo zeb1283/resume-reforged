@@ -179,7 +179,7 @@
 }
 
 #if resume.extras.len() > 0 {
-  section("Additional", {
+  section("Additional Experience", {
     for x in resume.extras {
       entry(
         [#text(weight: "semibold")[#x.title]],

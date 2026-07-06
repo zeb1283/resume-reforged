@@ -170,7 +170,10 @@ PDF** above the preview saves the current render as `<company>-<job title>.pdf`,
 attach to an application. Provenance is checked live as you type: any bullet — or skill
 keyword — that can't be traced back to your source material gets an inline warning on its
 lines (and a count in the status bar), and the same check re-runs on the application page
-after every save — so hand-edited bullets and skills stay traceable too.
+after every save — so hand-edited bullets and skills stay traceable too. Dates are checked
+too: applicant tracking systems parse dates to compute your years of experience, so an entry
+whose date format differs from the rest of its section (say `Jan 2023` among `2023-01`s) gets
+a warning — pick one format per section (`2023-01` or `Jan 2023`) and stick to it.
 
 **Trim to fit.** When the preview runs over one page, the warning offers two ways back to a
 single page. **Auto-fit spacing** is the cheap, no-AI first resort: it tightens the layout a

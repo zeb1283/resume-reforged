@@ -22,7 +22,7 @@ work:
   - org: Example Corp
     positions: # one org, one or more roles (promotions stack here)
       - role: Software Engineer
-        start: 2023-01 # free-form strings; quote bare years ("2023")
+        start: 2023-01 # free-form; pick one date format per section (e.g. 2023-01 or Jan 2023) and quote bare years ("2023")
         bullets:
           - id: example-corp-first-win
             text: Describe one concrete accomplishment with a measurable result.
