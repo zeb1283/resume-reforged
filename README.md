@@ -120,13 +120,20 @@ while you have unsaved changes.
 
 The home page is the **dashboard**: it lists your role groups and the applications inside
 each, and is where you create groups and applications. **New application** asks for the
-company, job title, and pasted job description, then either starts a new role group or
-branches from an existing group — if the group already has a base resume, the new
-application starts from a copy of it. Each group page shows its applications and base
-resume; each application page shows the stored job description and the current tailored
-resume. A **By group / By status** toggle at the top of the dashboard switches between the
-group listing and a pipeline board that buckets every application across all groups by its
-status.
+company and job title; the job description is optional (paste it now, or add it later on
+the application page). It then either starts a new role group or branches from an existing
+group — if the group already has a base resume, the new application starts from a copy of
+it. Each group page shows its applications and base resume; each application page shows the
+stored job description and the current tailored resume. A **By group / By status** toggle at
+the top of the dashboard switches between the group listing and a pipeline board that
+buckets every application across all groups by its status.
+
+You don't need an API key to use the tool as a resume store/editor. On a group with no base
+resume yet, **Create base from source** seeds one directly from your source material — your
+basics, education, and skills are prefilled and the work/projects sections start empty for
+you to fill in the editor. New applications then branch from that base, which you edit by
+hand and finalize to a PDF — no LLM involved. If an application was created before its group
+had a base, **Start from group base** on the application page branches the base into it.
 
 Nothing is frozen after creation. **rename** next to a group's name on the dashboard
 changes its display name (the slug — used in URLs and folder names — never changes).
@@ -146,11 +153,12 @@ hit **Generate resume**: the app streams the LLM's progress, then saves the resu
 application's `resume.yaml` with a revision — regenerating just adds another revision, so
 nothing is lost. Every generated bullet is checked against your source material; any bullet
 that can't be traced to a source bullet id is listed in a review card so you can verify it
-yourself. Placement is checked too: if the model drops a bullet under the wrong position
-(say, an associate-role bullet under your internship), the pipeline moves it back to the
-position its source id belongs to; a bullet whose true position isn't on the resume is
-flagged as misplaced instead. Generation needs an API key for the chosen provider (added on
-**/settings**).
+yourself. Skill keywords are checked the same way — any that don't appear in your source
+material's skills or bullet tags are flagged too. Placement is checked as well: if the model
+drops a bullet under the wrong position (say, an associate-role bullet under your
+internship), the pipeline moves it back to the position its source id belongs to; a bullet
+whose true position isn't on the resume is flagged as misplaced instead. Generation needs an
+API key for the chosen provider (added on **/settings**).
 
 Once a resume exists, **Edit with live preview** (on the application page, or on the group
 page for the group's base resume) opens the resume editor: the same validating YAML editor
@@ -159,10 +167,10 @@ stop typing. Invalid YAML never blanks the preview — the last valid render sta
 note — and a resume that overflows one page shows a warning right in the editor. Saves are
 revisions, and the History tab offers the same view/restore as the source editor. **Download
 PDF** above the preview saves the current render as `<company>-<job title>.pdf`, ready to
-attach to an application. Provenance is checked live as you type: any bullet that can't be
-traced back to your source material gets an inline warning on its lines (and a count in the
-status bar), and the same check re-runs on the application page after every save — so
-hand-edited bullets stay traceable too.
+attach to an application. Provenance is checked live as you type: any bullet — or skill
+keyword — that can't be traced back to your source material gets an inline warning on its
+lines (and a count in the status bar), and the same check re-runs on the application page
+after every save — so hand-edited bullets and skills stay traceable too.
 
 **Trim to fit.** When the preview runs over one page, the warning offers two ways back to a
 single page. **Auto-fit spacing** is the cheap, no-AI first resort: it tightens the layout a

@@ -5,11 +5,15 @@ import {
   type ApplicationStatus,
   applicationStatusSchema,
 } from "@/lib/schema/application";
+import { seedBaseResumeYaml } from "@/lib/schema/seed";
+import { parseSourceMaterial } from "@/lib/schema/source";
 import { getStorage } from "@/lib/storage";
 
 export type CreateGroupResult =
   | { ok: true; slug: string }
   | { ok: false; error: string };
+
+export type CreateBaseResult = { ok: true } | { ok: false; error: string };
 
 export type DeleteResult = { ok: true } | { ok: false; error: string };
 
@@ -32,6 +36,55 @@ export async function createGroupAction(
       ok: false,
       error:
         error instanceof Error ? error.message : "Could not create the group.",
+    };
+  }
+}
+
+/**
+ * Manual (no-LLM) path: seed a group's first base resume from source material.
+ * Refuses when the group already has a base so an existing one is never
+ * clobbered; requires valid source material.
+ */
+export async function createBaseFromSourceAction(
+  groupSlug: string,
+): Promise<CreateBaseResult> {
+  const storage = await getStorage();
+  try {
+    const group = await storage.getGroup(groupSlug);
+    if (!group) return { ok: false, error: "Group not found." };
+    if ((await storage.getBaseYaml(groupSlug)) !== null) {
+      return { ok: false, error: "This group already has a base resume." };
+    }
+    const source = parseSourceMaterial(await storage.getSourceYaml());
+    if (!source.ok) {
+      return {
+        ok: false,
+        error:
+          "Your source material is invalid — fix it in the source editor first.",
+      };
+    }
+    const yaml = seedBaseResumeYaml(source.data, {
+      group: group.slug,
+      role: group.name,
+    });
+    const result = await storage.saveBaseYaml(
+      groupSlug,
+      yaml,
+      "Created from source material",
+    );
+    if (!result.ok) {
+      return { ok: false, error: "Could not create the base resume." };
+    }
+    revalidatePath("/");
+    revalidatePath(`/groups/${groupSlug}`);
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Could not create the base resume.",
     };
   }
 }

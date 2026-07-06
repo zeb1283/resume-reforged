@@ -2,7 +2,10 @@
 
 import { isKnownModel } from "@/lib/llm/models";
 import { trimResumeToFit } from "@/lib/llm/pipeline";
-import type { ProvenanceFlag } from "@/lib/llm/provenance";
+import type {
+  ProvenanceFlag,
+  SkillProvenanceFlag,
+} from "@/lib/llm/provenance";
 import { getLanguageModel } from "@/lib/llm/registry";
 import { autoFitToOnePage } from "@/lib/render/autofit";
 import { renderResume } from "@/lib/render/resume";
@@ -68,7 +71,12 @@ export async function autoFitResume(
 }
 
 export type TrimWithAiResult =
-  | { ok: true; text: string; provenance: ProvenanceFlag[] }
+  | {
+      ok: true;
+      text: string;
+      provenance: ProvenanceFlag[];
+      skillFlags: SkillProvenanceFlag[];
+    }
   | { ok: false; error: string };
 
 /**
@@ -156,5 +164,10 @@ export async function trimResumeWithAi(
   if (!saved.ok) {
     return { ok: false, error: "The trimmed resume failed validation on save." };
   }
-  return { ok: true, text: result.yaml, provenance: result.provenance };
+  return {
+    ok: true,
+    text: result.yaml,
+    provenance: result.provenance,
+    skillFlags: result.skillFlags,
+  };
 }

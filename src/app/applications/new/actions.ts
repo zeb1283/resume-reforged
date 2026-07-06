@@ -24,9 +24,8 @@ export async function createApplicationAction(
   const title = input.title.trim();
   if (company === "") return { ok: false, error: "Company is required." };
   if (title === "") return { ok: false, error: "Job title is required." };
-  if (input.jobDescription.trim() === "") {
-    return { ok: false, error: "Paste the job description." };
-  }
+  // The job description is optional (M18 manual path): an application can be
+  // created empty and the JD added later, or the resume edited by hand.
   if (input.mode === "branch" && !input.groupSlug) {
     return { ok: false, error: "Choose a group to branch from." };
   }

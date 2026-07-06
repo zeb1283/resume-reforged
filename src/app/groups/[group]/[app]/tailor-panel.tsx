@@ -1,16 +1,21 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { PROVIDER_LIST } from "@/lib/llm/models";
 import type { ProviderId } from "@/lib/schema/settings";
+import { copyBaseToResumeAction } from "./finalize-actions";
 
 interface TailorPanelProps {
   groupSlug: string;
   appSlug: string;
   hasResume: boolean;
+  /** Whether job.md has content — tailoring needs one. */
+  hasJobDescription: boolean;
+  /** Whether the group has a base resume to branch from manually. */
+  hasBase: boolean;
   /** Which providers have an API key configured (booleans only — no keys). */
   providerKeys: Record<ProviderId, boolean>;
   /** Preselected "provider:model", from settings.defaultModel. */
@@ -20,7 +25,7 @@ interface TailorPanelProps {
 type PanelState =
   | { phase: "idle" }
   | { phase: "streaming"; bullets: number; entries: number }
-  | { phase: "done"; flagged: number }
+  | { phase: "done"; flagged: number; skillFlagged: number }
   | { phase: "error"; message: string };
 
 interface PartialEntry {
@@ -56,20 +61,44 @@ function countProgress(object: PartialResume): {
   return { bullets, entries };
 }
 
+/** "2 bullets and 1 skill", omitting whichever count is zero. */
+function flaggedSummary(bullets: number, skills: number): string {
+  const parts: string[] = [];
+  if (bullets > 0) parts.push(`${bullets} bullet${bullets === 1 ? "" : "s"}`);
+  if (skills > 0) parts.push(`${skills} skill${skills === 1 ? "" : "s"}`);
+  return parts.join(" and ");
+}
+
 export function TailorPanel({
   groupSlug,
   appSlug,
   hasResume,
+  hasJobDescription,
+  hasBase,
   providerKeys,
   initialSelection,
 }: TailorPanelProps) {
   const router = useRouter();
   const [selection, setSelection] = useState(initialSelection);
   const [state, setState] = useState<PanelState>({ phase: "idle" });
+  const [copying, startCopy] = useTransition();
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   const [provider, model] = selection.split(":") as [ProviderId, string];
   const hasKey = providerKeys[provider] === true;
   const streaming = state.phase === "streaming";
+
+  function startFromBase() {
+    setCopyError(null);
+    startCopy(async () => {
+      const result = await copyBaseToResumeAction(groupSlug, appSlug);
+      if (!result.ok) {
+        setCopyError(result.error);
+        return;
+      }
+      router.refresh();
+    });
+  }
 
   async function generate() {
     setState({ phase: "streaming", bullets: 0, entries: 0 });
@@ -104,13 +133,17 @@ export function TailorPanel({
           if (lineText.trim() === "") continue;
           const event = JSON.parse(lineText) as
             | { type: "partial"; object: PartialResume }
-            | { type: "done"; provenance: unknown[] }
+            | { type: "done"; provenance: unknown[]; skillFlags: unknown[] }
             | { type: "error"; message: string };
           if (event.type === "partial") {
             setState({ phase: "streaming", ...countProgress(event.object) });
           } else if (event.type === "done") {
             finished = true;
-            setState({ phase: "done", flagged: event.provenance.length });
+            setState({
+              phase: "done",
+              flagged: event.provenance.length,
+              skillFlagged: event.skillFlags.length,
+            });
             router.refresh();
           } else {
             finished = true;
@@ -155,7 +188,10 @@ export function TailorPanel({
             </optgroup>
           ))}
         </select>
-        <Button onClick={generate} disabled={streaming || !hasKey}>
+        <Button
+          onClick={generate}
+          disabled={streaming || !hasKey || !hasJobDescription}
+        >
           {streaming ? <Spinner /> : null}
           {streaming
             ? "Generating…"
@@ -165,10 +201,36 @@ export function TailorPanel({
         </Button>
       </div>
 
-      {!hasKey ? (
+      {!hasJobDescription ? (
+        <p className="text-muted-foreground text-sm">
+          No job description yet — add one below to tailor with AI, or edit the
+          resume manually.
+        </p>
+      ) : !hasKey ? (
         <p className="text-muted-foreground text-sm">
           No API key for this provider — add one in Settings.
         </p>
+      ) : null}
+
+      {!hasResume && hasBase ? (
+        <div className="flex items-center gap-3">
+          <Button
+            variant="outline"
+            onClick={startFromBase}
+            disabled={copying}
+          >
+            {copying ? <Spinner /> : null}
+            Start from group base
+          </Button>
+          <span className="text-forge-faint text-[13px]">
+            Branch the group&apos;s base resume to edit by hand — no LLM.
+          </span>
+          {copyError ? (
+            <span className="text-destructive text-sm" role="alert">
+              {copyError}
+            </span>
+          ) : null}
+        </div>
       ) : null}
 
       {state.phase === "streaming" ? (
@@ -181,9 +243,9 @@ export function TailorPanel({
       {state.phase === "done" ? (
         <p className="text-sm" role="status">
           Saved as a new revision.{" "}
-          {state.flagged > 0
-            ? `${state.flagged} bullet${state.flagged === 1 ? "" : "s"} flagged for review below.`
-            : "Every bullet traces to your source material."}
+          {state.flagged > 0 || state.skillFlagged > 0
+            ? `${flaggedSummary(state.flagged, state.skillFlagged)} flagged for review below.`
+            : "Every bullet and skill keyword traces to your source material."}
         </p>
       ) : null}
       {state.phase === "error" ? (

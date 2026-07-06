@@ -28,8 +28,10 @@ import {
 import type { SourceMaterial } from "@/lib/schema/source";
 import {
   checkProvenance,
+  checkSkillProvenance,
   rehomeMisplacedBullets,
   type ProvenanceFlag,
+  type SkillProvenanceFlag,
 } from "./provenance";
 
 /**
@@ -64,6 +66,12 @@ Selection guidance:
 - Keep entries in the order given by the source material (it is reverse-chronological).
 - When a base resume is provided, treat it as the starting point: keep its overall shape and adjust selection and emphasis for this job description.
 
+Skills section:
+- Include 2-4 skill groups totaling roughly 8-15 keywords. A long, undifferentiated dump dilutes the strong keywords and reads as padding; select the ones this job asks for.
+- Order the groups, and the keywords within each group, by relevance to the job description - most relevant first.
+- Mirror the job description's phrasing for a keyword when the source material contains that phrasing; write the acronym together with the spelled-out form ("Amazon Web Services (AWS)") only when the source material contains both forms.
+- Never include a keyword that does not appear in the source material's skills or bullet tags.
+
 Bullet wording (the template fits about 115 characters per bullet line):
 - Aim for 15-25 words per bullet. A bullet must render as one or two lines, never three: stay under 110 characters for a one-line bullet, and never exceed 220 characters.
 - Avoid orphan lines: a bullet of roughly 120-160 characters wraps just one to three words onto the second line, which reads as sloppy and wastes a full line. Tighten it under 110 characters, or only go to two lines when the second line will be at least half full (roughly 170+ characters).
@@ -88,6 +96,8 @@ export interface TailorResult {
   yaml: string;
   /** Bullets that failed the provenance check, for user review in the UI. */
   provenance: ProvenanceFlag[];
+  /** Skill keywords that don't trace to the source, same review model as bullets. */
+  skillFlags: SkillProvenanceFlag[];
 }
 
 // The model never emits `meta` — linkage is the pipeline's job, and a strict
@@ -227,6 +237,7 @@ function finalize(object: GeneratedResume, input: TailorInput): TailorResult {
     resume,
     yaml: stringify(resume),
     provenance: checkProvenance(resume, input.source),
+    skillFlags: checkSkillProvenance(resume, input.source),
   };
 }
 
@@ -265,6 +276,7 @@ How to trim to one page (the template fits about 115 characters per bullet line)
 - Convert two-line bullets (over ~115 characters) to one line where the facts survive; a bullet should be 15-25 words and must never reach three lines (never exceed 220 characters).
 - Cut filler when tightening: adverbs, empty intensifiers ("successfully", "various", "highly"), and redundant context go first; keep the action verb + what + outcome shape and every number exactly as-is.
 - Then drop the least valuable content: weaker bullets first (duty-listing bullets before metric-bearing ones), then older or less relevant positions or entries entirely.
+- Skills may be trimmed too: drop the least job-relevant keywords or whole groups (aim for 8-15 keywords total), but never rename or add any.
 - The \`summary\` may be tightened or dropped; never rewritten with new facts.
 - Prefer keeping bullets that match the job description's requirements and vocabulary, and bullets that carry concrete numbers.
 - Keep entries in their existing order. Aim for 2-4 bullets on recent, relevant roles and fewer on older ones.`;
@@ -322,6 +334,7 @@ export async function trimResumeToFit(input: TrimInput): Promise<TailorResult> {
     resume,
     yaml: stringify(resume),
     provenance: checkProvenance(resume, input.source),
+    skillFlags: checkSkillProvenance(resume, input.source),
   };
 }
 

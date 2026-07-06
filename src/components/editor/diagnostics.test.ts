@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import type { ProvenanceFlag } from "@/lib/llm/provenance";
+import type {
+  ProvenanceFlag,
+  SkillProvenanceFlag,
+} from "@/lib/llm/provenance";
 import { resumeSchema } from "@/lib/schema/resume";
 import { sourceMaterialSchema } from "@/lib/schema/source";
 import { parseYaml } from "@/lib/schema/yaml";
@@ -8,6 +11,7 @@ import {
   formatPath,
   issuesToDiagnostics,
   provenanceDiagnostics,
+  skillProvenanceDiagnostics,
 } from "./diagnostics";
 
 describe("issuesToDiagnostics", () => {
@@ -180,6 +184,49 @@ describe("provenanceDiagnostics", () => {
     expect(provenanceDiagnostics([], parsedDoc(), resumeText.length)).toEqual(
       [],
     );
+  });
+});
+
+describe("skillProvenanceDiagnostics", () => {
+  const resumeText = [
+    "basics:",
+    "  name: Jane Doe",
+    "skills:",
+    "  - name: Languages",
+    "    keywords: [Go, Kotlin]",
+    "",
+  ].join("\n");
+
+  function parsedDoc() {
+    const result = parseYaml(resumeText, resumeSchema);
+    expect(result.ok).toBe(true);
+    return result.doc;
+  }
+
+  it("puts a warning on the flagged keyword and names it", () => {
+    const flag: SkillProvenanceFlag = {
+      groupIndex: 0,
+      groupName: "Languages",
+      keywordIndex: 1,
+      keyword: "Kotlin",
+    };
+    const [diagnostic] = skillProvenanceDiagnostics(
+      [flag],
+      parsedDoc(),
+      resumeText.length,
+    );
+    expect(diagnostic.severity).toBe("warning");
+    expect(diagnostic.from).toBe(resumeText.indexOf("Kotlin"));
+    expect(diagnostic.message).toContain("Kotlin");
+    expect(diagnostic.message).toContain(
+      "not found in your source skills or bullet tags",
+    );
+  });
+
+  it("returns nothing when there are no flags", () => {
+    expect(
+      skillProvenanceDiagnostics([], parsedDoc(), resumeText.length),
+    ).toEqual([]);
   });
 });
 

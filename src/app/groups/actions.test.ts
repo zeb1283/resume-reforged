@@ -8,12 +8,20 @@ const {
   renameGroup,
   updateApplicationDetails,
   saveJobDescription,
+  getGroup,
+  getBaseYaml,
+  getSourceYaml,
+  saveBaseYaml,
   revalidatePath,
 } = vi.hoisted(() => ({
   setApplicationStatus: vi.fn(),
   renameGroup: vi.fn(),
   updateApplicationDetails: vi.fn(),
   saveJobDescription: vi.fn(),
+  getGroup: vi.fn(),
+  getBaseYaml: vi.fn(),
+  getSourceYaml: vi.fn(),
+  saveBaseYaml: vi.fn(),
   revalidatePath: vi.fn(),
 }));
 
@@ -24,6 +32,10 @@ vi.mock("@/lib/storage", () => ({
     renameGroup,
     updateApplicationDetails,
     saveJobDescription,
+    getGroup,
+    getBaseYaml,
+    getSourceYaml,
+    saveBaseYaml,
   })),
 }));
 
@@ -32,7 +44,15 @@ const {
   renameGroupAction,
   updateApplicationDetailsAction,
   updateJobDescriptionAction,
+  createBaseFromSourceAction,
 } = await import("./actions");
+
+const VALID_SOURCE = `basics:
+  name: Avery Chen
+skills:
+  - name: Languages
+    keywords: [Go, TypeScript]
+`;
 
 beforeEach(() => {
   setApplicationStatus.mockReset();
@@ -43,6 +63,14 @@ beforeEach(() => {
   updateApplicationDetails.mockResolvedValue(undefined);
   saveJobDescription.mockReset();
   saveJobDescription.mockResolvedValue(undefined);
+  getGroup.mockReset();
+  getGroup.mockResolvedValue({ slug: "platform-engineer", name: "Platform Engineer" });
+  getBaseYaml.mockReset();
+  getBaseYaml.mockResolvedValue(null);
+  getSourceYaml.mockReset();
+  getSourceYaml.mockResolvedValue(VALID_SOURCE);
+  saveBaseYaml.mockReset();
+  saveBaseYaml.mockResolvedValue({ ok: true, revision: {} });
   revalidatePath.mockReset();
 });
 
@@ -139,6 +167,54 @@ describe("updateApplicationDetailsAction", () => {
       error: "Company and title must not be empty",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("createBaseFromSourceAction", () => {
+  it("seeds base.yaml from source material and revalidates", async () => {
+    const result = await createBaseFromSourceAction("platform-engineer");
+
+    expect(result).toEqual({ ok: true });
+    expect(saveBaseYaml).toHaveBeenCalledTimes(1);
+    const [slug, yaml, message] = saveBaseYaml.mock.calls[0];
+    expect(slug).toBe("platform-engineer");
+    expect(message).toBe("Created from source material");
+    // Seeded from source: basics carried, work empty, meta stamped.
+    expect(yaml).toContain("name: Avery Chen");
+    expect(yaml).toContain("role: Platform Engineer");
+    expect(yaml).toContain("work: []");
+    expect(revalidatePath).toHaveBeenCalledWith("/groups/platform-engineer");
+  });
+
+  it("refuses when the group already has a base", async () => {
+    getBaseYaml.mockResolvedValue("basics:\n  name: Avery Chen\n");
+
+    const result = await createBaseFromSourceAction("platform-engineer");
+
+    expect(result).toEqual({
+      ok: false,
+      error: "This group already has a base resume.",
+    });
+    expect(saveBaseYaml).not.toHaveBeenCalled();
+  });
+
+  it("errors on invalid source material without saving", async () => {
+    getSourceYaml.mockResolvedValue("basics: {}\n");
+
+    const result = await createBaseFromSourceAction("platform-engineer");
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain("source material is invalid");
+    expect(saveBaseYaml).not.toHaveBeenCalled();
+  });
+
+  it("errors when the group does not exist", async () => {
+    getGroup.mockResolvedValue(null);
+
+    const result = await createBaseFromSourceAction("nope");
+
+    expect(result).toEqual({ ok: false, error: "Group not found." });
+    expect(saveBaseYaml).not.toHaveBeenCalled();
   });
 });
 

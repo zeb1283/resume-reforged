@@ -75,7 +75,10 @@ export interface CreateApplicationInput {
   groupSlug: string;
   company: string;
   title: string;
-  /** The pasted job description, stored verbatim as job.md. */
+  /**
+   * The pasted job description, stored verbatim as job.md. May be empty —
+   * added later on the application page (M18 manual path).
+   */
   jobDescription: string;
 }
 

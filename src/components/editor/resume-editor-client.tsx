@@ -13,6 +13,7 @@ import {
 import {
   formatPath,
   provenanceDiagnostics,
+  skillProvenanceDiagnostics,
 } from "@/components/editor/diagnostics";
 import { DocumentForm } from "@/components/editor/document-form";
 import {
@@ -31,7 +32,7 @@ import { YamlEditor } from "@/components/editor/yaml-editor";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { PROVIDER_LIST } from "@/lib/llm/models";
-import { checkProvenance } from "@/lib/llm/provenance";
+import { checkProvenance, checkSkillProvenance } from "@/lib/llm/provenance";
 import { resumeSchema, type Resume } from "@/lib/schema/resume";
 import type { ProviderId } from "@/lib/schema/settings";
 import type { SourceMaterial } from "@/lib/schema/source";
@@ -109,7 +110,9 @@ export function ResumeEditorClient({
   const trimHasKey = providerKeys[trimProvider] === true;
 
   // Live provenance (M15): recomputed by lintExtras on every valid lint pass.
+  // Bullet flags and skill-keyword flags (M19) are counted separately.
   const [provenanceCount, setProvenanceCount] = useState(0);
+  const [skillFlagCount, setSkillFlagCount] = useState(0);
 
   const [view, setView] = useState<EditorTabView>("yaml");
 
@@ -123,12 +126,18 @@ export function ResumeEditorClient({
       issues: parsed.ok ? [] : parsed.issues,
       flags:
         parsed.ok && source !== null ? checkProvenance(parsed.data, source) : [],
+      skillFlags:
+        parsed.ok && source !== null
+          ? checkSkillProvenance(parsed.data, source)
+          : [],
     };
   }, [view, text, source]);
   const effectiveIssues =
     view === "form" && formState ? formState.issues : issues;
   const flaggedCount =
     view === "form" && formState ? formState.flags.length : provenanceCount;
+  const skillCount =
+    view === "form" && formState ? formState.skillFlags.length : skillFlagCount;
 
   const dirty = text !== lastSavedText;
   const valid = effectiveIssues !== null && effectiveIssues.length === 0;
@@ -156,8 +165,13 @@ export function ResumeEditorClient({
     (data: Resume, doc: Document, docText: string) => {
       if (source === null) return [];
       const flags = checkProvenance(data, source);
+      const skillFlags = checkSkillProvenance(data, source);
       setProvenanceCount(flags.length);
-      return provenanceDiagnostics(flags, doc, docText.length);
+      setSkillFlagCount(skillFlags.length);
+      return [
+        ...provenanceDiagnostics(flags, doc, docText.length),
+        ...skillProvenanceDiagnostics(skillFlags, doc, docText.length),
+      ];
     },
     [source],
   );
@@ -310,11 +324,12 @@ export function ResumeEditorClient({
       }
       applyServerText(result.text);
       const flagged = result.provenance.length;
+      const skillFlagged = result.skillFlags.length;
       setTrimMessage(
-        flagged > 0
+        flagged > 0 || skillFlagged > 0
           ? {
               kind: "warn",
-              text: `Trimmed, but ${flagged} bullet${flagged === 1 ? "" : "s"} no longer trace to your source material — review them on the application page.`,
+              text: `Trimmed, but ${formatFlagBadge(flagged, skillFlagged)} no longer trace to your source material — review on the application page.`,
             }
           : { kind: "info", text: "Trimmed to fit one page." },
       );
@@ -399,10 +414,9 @@ export function ResumeEditorClient({
           <span className="text-forge-ghost font-mono text-[11px]">
             {view === "form" ? "Form" : "YAML"} · {lineCount} lines
           </span>
-          {valid && source !== null && flaggedCount > 0 ? (
+          {valid && source !== null && (flaggedCount > 0 || skillCount > 0) ? (
             <span className="text-forge-warn-text ml-auto font-mono text-[11px]">
-              ⚠ {flaggedCount} unsourced bullet
-              {flaggedCount === 1 ? "" : "s"}
+              ⚠ {formatFlagBadge(flaggedCount, skillCount)}
             </span>
           ) : null}
         </div>
@@ -566,6 +580,19 @@ export function ResumeEditorClient({
       </div>
     </div>
   );
+}
+
+/** "2 unsourced bullets · 1 skill" — omits whichever count is zero. */
+function formatFlagBadge(bullets: number, skills: number): string {
+  const parts: string[] = [];
+  if (bullets > 0) {
+    parts.push(`${bullets} unsourced bullet${bullets === 1 ? "" : "s"}`);
+  }
+  if (skills > 0) {
+    const noun = bullets > 0 ? "skill" : "unsourced skill";
+    parts.push(`${skills} ${noun}${skills === 1 ? "" : "s"}`);
+  }
+  return parts.join(" · ");
 }
 
 function IssueList({ issues, bare }: { issues: YamlIssue[]; bare?: boolean }) {

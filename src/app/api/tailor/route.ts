@@ -21,7 +21,7 @@ function badRequest(error: string) {
 
 // POST { group, app, provider, model } → NDJSON stream:
 //   {"type":"partial","object":…}   growing resume drafts, for progress UI
-//   {"type":"done","provenance":…}  after resume.yaml + revision are saved
+//   {"type":"done","provenance":…,"skillFlags":…}  after the save succeeds
 //   {"type":"error","message":…}    generation/validation failure (no save)
 export async function POST(request: NextRequest) {
   const body = bodySchema.safeParse(await request.json().catch(() => null));
@@ -118,7 +118,11 @@ export async function POST(request: NextRequest) {
           );
         } else {
           controller.enqueue(
-            line({ type: "done", provenance: result.provenance }),
+            line({
+              type: "done",
+              provenance: result.provenance,
+              skillFlags: result.skillFlags,
+            }),
           );
         }
       } catch (error) {

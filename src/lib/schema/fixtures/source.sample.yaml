@@ -71,7 +71,9 @@ skills:
   - name: Languages
     keywords: [Go, TypeScript, Python, Bash]
   - name: Infrastructure
-    keywords: [Kubernetes, Terraform, AWS, Docker]
+    keywords: [Kubernetes, Terraform, AWS, GCP, Docker]
+  - name: Observability
+    keywords: [Prometheus, Grafana, OpenTelemetry]
 
 extras:
   - title: Speaker, KubeCon NA 2024

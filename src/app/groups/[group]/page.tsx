@@ -7,6 +7,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { PageHeader, StatusPill } from "@/components/forge";
 import { getStorage } from "@/lib/storage";
+import { CreateBaseButton } from "./create-base-button";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +33,7 @@ export default async function GroupPage({
           description={
             baseYaml !== null
               ? "Has a base resume — new applications in this group branch from it."
-              : "No base resume yet — the first tailored resume can be promoted into one (or it will be created by tailoring)."
+              : "No base resume yet — create one from your source material below, or let tailoring create the first one."
           }
           action={
             <div className="flex items-center gap-2">
@@ -114,7 +115,27 @@ export default async function GroupPage({
               {baseYaml}
             </pre>
           </div>
-        ) : null}
+        ) : (
+          <div className="border-border bg-card overflow-hidden rounded-lg border">
+            <div className="border-border flex items-center gap-3 border-b px-[18px] py-3.5">
+              <span className="text-forge-heading text-sm font-semibold">
+                Base resume
+              </span>
+              <span className="text-forge-ghost font-mono text-[11px]">
+                base.yaml
+              </span>
+            </div>
+            <div className="flex flex-col gap-3.5 px-[18px] py-4">
+              <p className="text-forge-faint text-[13px] leading-[1.55]">
+                Seed a base resume from your source material — no API key
+                needed. It prefills your basics, education, and skills; add work
+                and projects in the editor. New applications in this group
+                branch from it.
+              </p>
+              <CreateBaseButton groupSlug={group.slug} />
+            </div>
+          </div>
+        )}
       </div>
     </main>
   );

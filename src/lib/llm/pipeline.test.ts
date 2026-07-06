@@ -94,6 +94,8 @@ describe("tailorResume", () => {
     });
     expect(result.resume.work[0].org).toBe("Northwind Cloud");
     expect(result.provenance).toEqual([]);
+    // goodResume's keywords (Kubernetes, AWS) both trace to source bullet tags.
+    expect(result.skillFlags).toEqual([]);
     const reparsed = parseResume(result.yaml);
     expect(reparsed.ok).toBe(true);
     if (reparsed.ok) expect(reparsed.data).toEqual(result.resume);
@@ -198,6 +200,22 @@ describe("tailorResume", () => {
     });
     expect(result.provenance).toHaveLength(1);
     expect(result.provenance[0].reason).toBe("missing-source-id");
+  });
+
+  it("flags a skill keyword the model invented, without dropping it", async () => {
+    const withBadSkill = structuredClone(goodResume);
+    withBadSkill.skills.push({ name: "Mobile", keywords: ["Kotlin"] });
+    const result = await tailorResume({
+      model: mockModel(withBadSkill),
+      source,
+      jobDescription: "JD",
+    });
+    expect(result.provenance).toEqual([]);
+    expect(result.skillFlags).toHaveLength(1);
+    expect(result.skillFlags[0]).toMatchObject({
+      groupName: "Mobile",
+      keyword: "Kotlin",
+    });
   });
 
   it("sends the anti-embellishment system prompt and the JD + source to the model", async () => {
@@ -388,6 +406,10 @@ describe("tailorResume", () => {
     expect(TAILORING_SYSTEM_PROMPT).toContain("15-25 words");
     expect(TAILORING_SYSTEM_PROMPT).toContain("orphan");
     expect(TAILORING_SYSTEM_PROMPT).toContain("action verb");
+    // M19: skills sizing/selection guidance.
+    expect(TAILORING_SYSTEM_PROMPT).toContain("2-4 skill groups");
+    expect(TAILORING_SYSTEM_PROMPT).toContain("8-15 keywords");
+    expect(TAILORING_SYSTEM_PROMPT).toContain("Amazon Web Services (AWS)");
   });
 });
 
@@ -539,6 +561,8 @@ describe("trimResumeToFit", () => {
     // M13: line math so the model trims where it reclaims whole lines.
     expect(TRIM_SYSTEM_PROMPT).toContain("115 characters per bullet line");
     expect(TRIM_SYSTEM_PROMPT).toContain("under 110 characters");
+    // M19: skills may be trimmed too.
+    expect(TRIM_SYSTEM_PROMPT).toContain("Skills may be trimmed");
     const prompt = buildTrimPrompt({
       resume: longResume,
       source,

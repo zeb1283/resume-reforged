@@ -182,6 +182,100 @@ export function checkProvenance(
 }
 
 /**
+ * Fold a skill keyword to a comparison token: lowercase, keep only
+ * `[a-z0-9+#]`, drop everything else. So "Node.js"/"NodeJS"→"nodejs" and
+ * "CI/CD"→"cicd" compare equal, while `+`/`#` are kept so C / C++ / C# stay
+ * distinct.
+ */
+export function normalizeSkillToken(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z0-9+#]/g, "");
+}
+
+/**
+ * Every skill token the source vouches for: normalized keywords from
+ * `source.skills[].keywords` unioned with every bullet's `skills[]` tags
+ * (work positions, projects, extras). This is the vocabulary a resume's skill
+ * keywords must draw from.
+ */
+export function collectSourceSkillVocabulary(
+  source: SourceMaterial,
+): Set<string> {
+  const vocabulary = new Set<string>();
+  const add = (keyword: string) => {
+    const token = normalizeSkillToken(keyword);
+    if (token !== "") vocabulary.add(token);
+  };
+  for (const group of source.skills) {
+    for (const keyword of group.keywords) add(keyword);
+  }
+  for (const entry of source.work) {
+    for (const position of entry.positions) {
+      for (const bullet of position.bullets) {
+        for (const skill of bullet.skills) add(skill);
+      }
+    }
+  }
+  for (const entry of source.projects) {
+    for (const bullet of entry.bullets) {
+      for (const skill of bullet.skills) add(skill);
+    }
+  }
+  for (const entry of source.extras) {
+    for (const bullet of entry.bullets) {
+      for (const skill of bullet.skills) add(skill);
+    }
+  }
+  return vocabulary;
+}
+
+/** A resume skill keyword that isn't vouched for by the source material. */
+export interface SkillProvenanceFlag {
+  groupIndex: number;
+  groupName: string;
+  keywordIndex: number;
+  keyword: string;
+}
+
+// "Amazon Web Services (AWS)" → ["Amazon Web Services", "AWS"].
+const COMBINED_SKILL_FORM = /^(.+?)\s*\(([^)]+)\)$/;
+
+/**
+ * The skills counterpart to `checkProvenance`: independent of the prompt,
+ * every resume skill keyword must trace to the source vocabulary. A keyword
+ * passes when its normalized token is in the vocabulary; the combined
+ * "Full (Acr)" form passes only when *both* parts pass individually — the
+ * spelled-out-plus-acronym form is allowed exactly when the source contains
+ * both, matching the prompt's promise. No stemming, no synonyms. Flags are
+ * never persisted — recomputed everywhere, like bullet flags.
+ */
+export function checkSkillProvenance(
+  resume: Resume,
+  source: SourceMaterial,
+): SkillProvenanceFlag[] {
+  const vocabulary = collectSourceSkillVocabulary(source);
+  const passes = (keyword: string): boolean => {
+    const token = normalizeSkillToken(keyword);
+    if (token !== "" && vocabulary.has(token)) return true;
+    const combined = keyword.match(COMBINED_SKILL_FORM);
+    return combined !== null && passes(combined[1]) && passes(combined[2]);
+  };
+  const flags: SkillProvenanceFlag[] = [];
+  resume.skills.forEach((group, groupIndex) => {
+    group.keywords.forEach((keyword, keywordIndex) => {
+      if (!passes(keyword)) {
+        flags.push({
+          groupIndex,
+          groupName: group.name,
+          keywordIndex,
+          keyword,
+        });
+      }
+    });
+  });
+  return flags;
+}
+
+/**
  * Deterministically move bullets the LLM placed under the wrong position or
  * entry back to where their `sourceId` says they belong — `sourceId` is
  * ground truth for placement, so no judgment is involved. A bullet only

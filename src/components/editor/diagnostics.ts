@@ -1,6 +1,9 @@
 import type { Diagnostic } from "@codemirror/lint";
 import type { Document } from "yaml";
-import type { ProvenanceFlag } from "@/lib/llm/provenance";
+import type {
+  ProvenanceFlag,
+  SkillProvenanceFlag,
+} from "@/lib/llm/provenance";
 import { rangeForPath, type YamlIssue } from "@/lib/schema/yaml";
 
 /**
@@ -60,6 +63,37 @@ export function provenanceDiagnostics(
       to,
       severity: "warning",
       message: `Unsourced bullet: ${FLAG_MESSAGES[flag.reason]}${detail}`,
+    });
+  }
+  return diagnostics;
+}
+
+/**
+ * Warning diagnostics on skill keywords that don't trace to the source
+ * material (M19). Anchored on the keyword node; `severity: "warning"` so
+ * lintExtras never blocks a save (M15 rule).
+ */
+export function skillProvenanceDiagnostics(
+  flags: SkillProvenanceFlag[],
+  doc: Document,
+  docLength: number,
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const flag of flags) {
+    const range = rangeForPath(doc, [
+      "skills",
+      flag.groupIndex,
+      "keywords",
+      flag.keywordIndex,
+    ]);
+    if (!range) continue;
+    const from = Math.min(range[0], docLength);
+    const to = Math.min(Math.max(range[1], from), docLength);
+    diagnostics.push({
+      from,
+      to,
+      severity: "warning",
+      message: `Unsourced skill keyword “${flag.keyword}” — not found in your source skills or bullet tags`,
     });
   }
   return diagnostics;

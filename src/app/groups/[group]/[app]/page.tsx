@@ -8,7 +8,12 @@ import {
 import { StatusSelect } from "@/components/status-select";
 import { Button } from "@/components/ui/button";
 import { PROVIDER_LIST, pickDefaultSelection } from "@/lib/llm/models";
-import { checkProvenance, type ProvenanceFlag } from "@/lib/llm/provenance";
+import {
+  checkProvenance,
+  checkSkillProvenance,
+  type ProvenanceFlag,
+  type SkillProvenanceFlag,
+} from "@/lib/llm/provenance";
 import { parseResume } from "@/lib/schema/resume";
 import type { ProviderId } from "@/lib/schema/settings";
 import { parseSourceMaterial } from "@/lib/schema/source";
@@ -17,6 +22,18 @@ import { FinalizePanel } from "./finalize-panel";
 import { TailorPanel } from "./tailor-panel";
 
 export const dynamic = "force-dynamic";
+
+/** "2 unsourced bullets · 1 unsourced skill" — omits whichever count is zero. */
+function unsourcedSummary(bullets: number, skills: number): string {
+  const parts: string[] = [];
+  if (bullets > 0) {
+    parts.push(`${bullets} unsourced bullet${bullets === 1 ? "" : "s"}`);
+  }
+  if (skills > 0) {
+    parts.push(`${skills} unsourced skill${skills === 1 ? "" : "s"}`);
+  }
+  return parts.join(" · ");
+}
 
 const FLAG_REASONS: Record<ProvenanceFlag["reason"], string> = {
   "missing-source-id": "no sourceId — cannot be traced to your source material",
@@ -37,10 +54,11 @@ export default async function ApplicationPage({
     storage.getApplication(groupSlug, appSlug),
   ]);
   if (!group || !application) notFound();
-  const [jobDescription, resumeYaml, sourceYaml, settings, finalPdfs] =
+  const [jobDescription, resumeYaml, baseYaml, sourceYaml, settings, finalPdfs] =
     await Promise.all([
       storage.getJobDescription(groupSlug, appSlug),
       storage.getResumeYaml(groupSlug, appSlug),
+      storage.getBaseYaml(groupSlug),
       storage.getSourceYaml(),
       storage.getSettings(),
       storage.listFinalPdfs(groupSlug, appSlug),
@@ -53,13 +71,16 @@ export default async function ApplicationPage({
   // Provenance is recomputed from the documents on every render, so it stays
   // honest after hand edits, restores, and regenerations alike.
   let provenanceFlags: ProvenanceFlag[] | null = null;
+  let skillFlags: SkillProvenanceFlag[] = [];
   if (resumeYaml !== null) {
     const resume = parseResume(resumeYaml);
     const source = parseSourceMaterial(sourceYaml);
     if (resume.ok && source.ok) {
       provenanceFlags = checkProvenance(resume.data, source.data);
+      skillFlags = checkSkillProvenance(resume.data, source.data);
     }
   }
+  const totalFlags = (provenanceFlags?.length ?? 0) + skillFlags.length;
 
   return (
     <main className="flex-1 overflow-auto">
@@ -113,6 +134,8 @@ export default async function ApplicationPage({
             groupSlug={group.slug}
             appSlug={application.slug}
             hasResume={resumeYaml !== null}
+            hasJobDescription={jobDescription.trim() !== ""}
+            hasBase={baseYaml !== null}
             providerKeys={providerKeys}
             initialSelection={pickDefaultSelection(settings, providerKeys)}
           />
@@ -157,23 +180,21 @@ export default async function ApplicationPage({
         ) : null}
 
         {/* Provenance */}
-        {provenanceFlags !== null && provenanceFlags.length > 0 ? (
+        {provenanceFlags !== null && totalFlags > 0 ? (
           <div className="border-forge-border-orange bg-card rounded-lg border p-5">
             <div className="flex items-baseline justify-between">
               <span className="forge-micro text-forge-warn">
-                ⚠ {provenanceFlags.length} unsourced bullet
-                {provenanceFlags.length === 1 ? "" : "s"}
+                ⚠ {unsourcedSummary(provenanceFlags.length, skillFlags.length)}
               </span>
             </div>
             <p className="text-forge-faint mt-2 text-[13px] leading-[1.55]">
-              These bullets can&apos;t be traced back to your source material.
-              Verify them yourself — the model may have invented or altered
-              facts.
+              These can&apos;t be traced back to your source material. Verify
+              them yourself — the model may have invented or altered facts.
             </p>
             <ul className="mt-3 flex flex-col gap-2.5">
               {provenanceFlags.map((flag, index) => (
                 <li
-                  key={index}
+                  key={`bullet-${index}`}
                   className="border-border bg-forge-inset rounded-md border px-3 py-2.5"
                 >
                   <p className="text-forge-string text-[12.5px]">
@@ -192,12 +213,26 @@ export default async function ApplicationPage({
                   </p>
                 </li>
               ))}
+              {skillFlags.map((flag, index) => (
+                <li
+                  key={`skill-${index}`}
+                  className="border-border bg-forge-inset rounded-md border px-3 py-2.5"
+                >
+                  <p className="text-forge-string text-[12.5px]">
+                    “{flag.keyword}”
+                  </p>
+                  <p className="text-forge-faint mt-1 font-mono text-[10.5px]">
+                    Skills → {flag.groupName} · keyword not found in your source
+                    skills or bullet tags
+                  </p>
+                </li>
+              ))}
             </ul>
           </div>
         ) : null}
-        {provenanceFlags !== null && provenanceFlags.length === 0 ? (
+        {provenanceFlags !== null && totalFlags === 0 ? (
           <p className="text-forge-green font-mono text-[11px]">
-            ✓ every bullet traces to your source material
+            ✓ every bullet and skill keyword traces to your source material
           </p>
         ) : null}
 
@@ -207,6 +242,9 @@ export default async function ApplicationPage({
             <div className="forge-micro text-forge-ghost">Job description</div>
             <p className="text-forge-faint mt-1.5 text-[13px] leading-[1.55]">
               Stored verbatim as job.md.
+              {jobDescription.trim() === ""
+                ? " Add it to enable tailoring."
+                : ""}
             </p>
           </div>
           <JobDescriptionEditor

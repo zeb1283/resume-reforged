@@ -99,7 +99,7 @@ export function NewApplicationForm({
         <label htmlFor="jd" className="forge-micro text-forge-ghost">
           Job description{" "}
           <span className="text-forge-disabled tracking-normal normal-case">
-            — becomes job.md
+            — optional, becomes job.md
           </span>
         </label>
         <Textarea
@@ -206,7 +206,7 @@ export function NewApplicationForm({
           {busy ? "Creating…" : "Create application"}
         </Button>
         <span className="text-forge-ghost font-mono text-[10.5px]">
-          creates r1 and opens the editor
+          branches the group base when it has one
         </span>
         {error ? <p className="text-destructive text-sm">{error}</p> : null}
       </div>

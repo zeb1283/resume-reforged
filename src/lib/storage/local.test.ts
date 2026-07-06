@@ -649,6 +649,25 @@ describe("base resume + branching", () => {
     expect(list[0].message).toBe("Branched from group base");
   });
 
+  it("accepts an empty job description and still branches the base (M18)", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await storage.saveBaseYaml(group.slug, VALID_RESUME);
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "",
+    });
+
+    await expect(
+      storage.getJobDescription(group.slug, app.slug),
+    ).resolves.toBe("");
+    await expect(storage.getResumeYaml(group.slug, app.slug)).resolves.toBe(
+      VALID_RESUME,
+    );
+  });
+
   it("does not branch when the group has no base yet", async () => {
     const storage = await LocalStorage.open(dir);
     const group = await storage.createGroup("Platform Engineer");

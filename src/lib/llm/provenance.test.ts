@@ -4,8 +4,11 @@ import { parseResume, type Resume } from "@/lib/schema/resume";
 import { parseSourceMaterial } from "@/lib/schema/source";
 import {
   checkProvenance,
+  checkSkillProvenance,
   collectSourceBulletIds,
   collectSourceBulletLocations,
+  collectSourceSkillVocabulary,
+  normalizeSkillToken,
   rehomeMisplacedBullets,
 } from "./provenance";
 
@@ -148,6 +151,69 @@ describe("checkProvenance", () => {
       "missing-source-id",
       "unknown-source-id",
     ]);
+  });
+});
+
+describe("normalizeSkillToken", () => {
+  it("folds case and punctuation but keeps + and #", () => {
+    expect(normalizeSkillToken("Node.js")).toBe("nodejs");
+    expect(normalizeSkillToken("NodeJS")).toBe("nodejs");
+    expect(normalizeSkillToken("CI/CD")).toBe("cicd");
+    // + and # are kept so C / C++ / C# stay distinct tokens.
+    expect(normalizeSkillToken("C")).toBe("c");
+    expect(normalizeSkillToken("C++")).toBe("c++");
+    expect(normalizeSkillToken("C#")).toBe("c#");
+  });
+});
+
+describe("collectSourceSkillVocabulary", () => {
+  it("unions skills keywords with bullet tags from every section", () => {
+    const vocab = collectSourceSkillVocabulary(source);
+    expect(vocab.has("opentelemetry")).toBe(true); // skills group keyword
+    expect(vocab.has("cicd")).toBe(true); // work bullet tag "CI/CD"
+    expect(vocab.has("backstage")).toBe(true); // work bullet tag
+    expect(vocab.has("go")).toBe(true); // project bullet tag
+    expect(vocab.has("kotlin")).toBe(false);
+  });
+});
+
+describe("checkSkillProvenance", () => {
+  it("passes the sample fixture pair with no flags", () => {
+    expect(checkSkillProvenance(sampleResume, source)).toEqual([]);
+  });
+
+  it("matches case- and punctuation-insensitively", () => {
+    const resume = structuredClone(sampleResume);
+    resume.skills[0].keywords = ["go", "Type-Script"]; // fold to go / typescript
+    expect(checkSkillProvenance(resume, source)).toEqual([]);
+  });
+
+  it("flags a keyword absent from the source with its indexes", () => {
+    const resume = structuredClone(sampleResume);
+    resume.skills[0].keywords.push("Kotlin");
+    const flags = checkSkillProvenance(resume, source);
+    expect(flags).toHaveLength(1);
+    expect(flags[0]).toEqual({
+      groupIndex: 0,
+      groupName: "Languages",
+      keywordIndex: resume.skills[0].keywords.length - 1,
+      keyword: "Kotlin",
+    });
+  });
+
+  it('accepts the combined "Full (Acr)" form only when both parts are sourced', () => {
+    const resume = structuredClone(sampleResume);
+    // AWS is in the vocabulary, "Amazon Web Services" is not → flagged.
+    resume.skills[0].keywords = ["Amazon Web Services (AWS)"];
+    expect(checkSkillProvenance(resume, source)).toHaveLength(1);
+
+    // Add the spelled-out form to the source and the combined form passes.
+    const richerSource = structuredClone(source);
+    richerSource.skills.push({
+      name: "Cloud",
+      keywords: ["Amazon Web Services"],
+    });
+    expect(checkSkillProvenance(resume, richerSource)).toEqual([]);
   });
 });
 
