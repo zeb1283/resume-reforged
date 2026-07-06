@@ -180,6 +180,18 @@ that shortens and drops the least important bullets to reach one page; it never 
 anything, keeps every kept bullet traceable to your source material, and re-runs the
 provenance check. Each is saved as a new revision, so nothing is lost.
 
+**JD keyword coverage.** ATS ranking is driven by how well a resume echoes the job
+posting's own vocabulary, so the resume editor has a **Coverage** tab (next to Preview and
+History). Hit **Extract keywords** (pick a provider/model, same as tailoring) and one LLM
+pass pulls the hard requirements (technologies, tools, methodologies) and soft skills the
+posting names — verbatim, never invented — and stores them as `keywords.json` next to
+`job.md`. The tab then shows, missing-first, which of those keywords your resume covers and
+which it doesn't (e.g. "9/14 hard · 3/5 soft keywords covered"), and — because matching is
+recomputed against the live editor text — the counts move as you type, so you can close gaps
+and watch them turn green without re-extracting. Editing the job description trips a
+"re-extract to refresh" banner. Coverage is purely informational: it never blocks tailoring,
+saving, or finalizing.
+
 When the resume is ready, hit **Finalize to PDF** on the application page: the current
 content is locked to a revision and rendered into the application's `final/` folder as
 `<revision>-<date>.pdf`, listed on the page for opening/downloading, and the application is

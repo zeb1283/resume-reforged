@@ -53,6 +53,14 @@ export function resumeYamlPath(
   return path.join(applicationDir(dir, groupSlug, appSlug), "resume.yaml");
 }
 
+export function keywordsPath(
+  dir: string,
+  groupSlug: string,
+  appSlug: string,
+): string {
+  return path.join(applicationDir(dir, groupSlug, appSlug), "keywords.json");
+}
+
 export function finalDir(
   dir: string,
   groupSlug: string,

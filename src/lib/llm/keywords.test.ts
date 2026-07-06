@@ -1,0 +1,107 @@
+import { MockLanguageModelV3 } from "ai/test";
+import { describe, expect, it } from "vitest";
+import {
+  buildKeywordPrompt,
+  extractJobKeywords,
+  KEYWORD_SYSTEM_PROMPT,
+  keywordWireSchema,
+} from "./keywords";
+
+function mockModel(object: unknown) {
+  return new MockLanguageModelV3({
+    doGenerate: {
+      content: [{ type: "text" as const, text: JSON.stringify(object) }],
+      finishReason: { unified: "stop" as const, raw: "stop" },
+      usage: {
+        inputTokens: {
+          total: 100,
+          noCache: 100,
+          cacheRead: undefined,
+          cacheWrite: undefined,
+        },
+        outputTokens: { total: 50, text: 50, reasoning: undefined },
+      },
+      warnings: [],
+    },
+  });
+}
+
+describe("extractJobKeywords", () => {
+  it("tidies and case-insensitively dedupes sloppy output", async () => {
+    const result = await extractJobKeywords({
+      model: mockModel({
+        hard: ["  Kubernetes  ", "kubernetes", "", "Terraform"],
+        soft: ["Collaboration", " ", "collaboration"],
+      }),
+      jobDescription: "We need a platform engineer.",
+    });
+    expect(result.hard).toEqual(["Kubernetes", "Terraform"]);
+    expect(result.soft).toEqual(["Collaboration"]);
+  });
+
+  it("rejects an empty job description before calling the model", async () => {
+    const model = mockModel({ hard: ["x"], soft: [] });
+    await expect(
+      extractJobKeywords({ model, jobDescription: "   " }),
+    ).rejects.toThrow(/empty/i);
+    expect(model.doGenerateCalls).toHaveLength(0);
+  });
+
+  it("rejects when both lists come back empty", async () => {
+    await expect(
+      extractJobKeywords({
+        model: mockModel({ hard: ["  "], soft: [] }),
+        jobDescription: "jd",
+      }),
+    ).rejects.toThrow(/no keywords/i);
+  });
+
+  it("sends the JD marker and system prompt", async () => {
+    const model = mockModel({ hard: ["x"], soft: [] });
+    await extractJobKeywords({
+      model,
+      jobDescription: "UNIQUE-JD-MARKER",
+    });
+    expect(model.doGenerateCalls).toHaveLength(1);
+    const sent = JSON.stringify(model.doGenerateCalls[0].prompt);
+    expect(sent).toContain("UNIQUE-JD-MARKER");
+  });
+});
+
+describe("buildKeywordPrompt", () => {
+  it("wraps the job description under a heading", () => {
+    expect(buildKeywordPrompt("  do things  ")).toContain(
+      "## Job description",
+    );
+    expect(buildKeywordPrompt("  do things  ")).toContain("do things");
+  });
+});
+
+describe("keyword prompt and wire schema", () => {
+  it("system prompt pins the extractor / anti-invention rules", () => {
+    expect(KEYWORD_SYSTEM_PROMPT).toContain("extractor, not an author");
+    expect(KEYWORD_SYSTEM_PROMPT).toContain("verbatim");
+    expect(KEYWORD_SYSTEM_PROMPT).toContain("hard:");
+    expect(KEYWORD_SYSTEM_PROMPT).toContain("soft:");
+    expect(KEYWORD_SYSTEM_PROMPT).toContain("Never invent");
+  });
+
+  it("keeps grammar-hostile constraint keywords out of the wire schema", () => {
+    const banned = [
+      "minLength",
+      "maxLength",
+      "pattern",
+      "format",
+      "minItems",
+      "maxItems",
+      "minimum",
+      "maximum",
+    ];
+    const serialized = JSON.stringify(keywordWireSchema);
+    for (const keyword of banned) {
+      expect(serialized).not.toContain(`"${keyword}"`);
+    }
+    expect(serialized).toContain('"properties"');
+    expect(serialized).toContain('"required"');
+  });
+});

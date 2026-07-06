@@ -1,4 +1,5 @@
 import type { ApplicationStatus } from "@/lib/schema/application";
+import type { JobKeywords } from "@/lib/schema/keywords";
 import type {
   DefaultModel,
   ProviderId,
@@ -157,6 +158,25 @@ export interface Storage {
     groupSlug: string,
     appSlug: string,
     text: string,
+  ): Promise<void>;
+  /**
+   * The extracted JD keywords for an application (keywords.json), or null when
+   * none have been extracted yet **and** when the file is present but
+   * unparseable (a hand-mangled file must not break the page — "extract again").
+   */
+  getJobKeywords(
+    groupSlug: string,
+    appSlug: string,
+  ): Promise<JobKeywords | null>;
+  /**
+   * Write keywords.json (pretty JSON) and bump the application's updatedAt.
+   * Derived data, not a YAML document — no revision snapshot. Throws if the
+   * application doesn't exist.
+   */
+  saveJobKeywords(
+    groupSlug: string,
+    appSlug: string,
+    keywords: JobKeywords,
   ): Promise<void>;
   /**
    * Update an application's display company/title. The slug is immutable —

@@ -5,6 +5,7 @@ import { openDb, type Db } from "@/lib/db/client";
 import { applications, groups } from "@/lib/db/schema";
 import { revisions } from "@/lib/db/schema";
 import type { ApplicationStatus } from "@/lib/schema/application";
+import { jobKeywordsSchema, type JobKeywords } from "@/lib/schema/keywords";
 import { parseResume } from "@/lib/schema/resume";
 import {
   DEFAULT_SETTINGS,
@@ -22,6 +23,7 @@ import {
   groupDir,
   groupsDir,
   jobPath,
+  keywordsPath,
   resumeYamlPath,
   sourcePath,
 } from "./paths";
@@ -372,6 +374,44 @@ export class LocalStorage implements Storage {
   ): Promise<void> {
     const application = await this.requireApplication(groupSlug, appSlug);
     await fs.writeFile(jobPath(this.dir, groupSlug, appSlug), text);
+    this.db
+      .update(applications)
+      .set({ updatedAt: new Date() })
+      .where(eq(applications.id, application.id))
+      .run();
+  }
+
+  async getJobKeywords(
+    groupSlug: string,
+    appSlug: string,
+  ): Promise<JobKeywords | null> {
+    const raw = await this.readOptional(
+      keywordsPath(this.dir, groupSlug, appSlug),
+    );
+    if (raw === null) return null;
+    // A hand-mangled file must not break the page — treat it as "not extracted".
+    const parsed = jobKeywordsSchema.safeParse(
+      (() => {
+        try {
+          return JSON.parse(raw);
+        } catch {
+          return null;
+        }
+      })(),
+    );
+    return parsed.success ? parsed.data : null;
+  }
+
+  async saveJobKeywords(
+    groupSlug: string,
+    appSlug: string,
+    keywords: JobKeywords,
+  ): Promise<void> {
+    const application = await this.requireApplication(groupSlug, appSlug);
+    await fs.writeFile(
+      keywordsPath(this.dir, groupSlug, appSlug),
+      JSON.stringify(keywords, null, 2) + "\n",
+    );
     this.db
       .update(applications)
       .set({ updatedAt: new Date() })

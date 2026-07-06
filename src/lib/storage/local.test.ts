@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseSourceMaterial } from "@/lib/schema/source";
 import { LocalStorage } from "./local";
-import { configPath, dbPath, sourcePath } from "./paths";
+import { configPath, dbPath, jobPath, keywordsPath, sourcePath } from "./paths";
 import { STARTER_SOURCE_YAML } from "./starter";
 
 let dir: string;
@@ -864,6 +864,98 @@ describe("setApplicationStatus", () => {
     const group = await storage.createGroup("Platform Engineer");
     await expect(
       storage.setApplicationStatus(group.slug, "nope", "finalized"),
+    ).rejects.toThrow(/Application not found/);
+  });
+});
+
+describe("job keywords", () => {
+  const sampleKeywords = {
+    jobHash: "abcd1234",
+    extractedAt: "2026-07-06T00:00:00.000Z",
+    provider: "anthropic",
+    model: "claude-opus-4-8",
+    hard: ["Kubernetes", "Terraform"],
+    soft: ["Collaboration"],
+  };
+
+  it("saves and reads keywords back, next to job.md", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    await tick();
+
+    const before = await storage.getApplication(group.slug, app.slug);
+    await storage.saveJobKeywords(group.slug, app.slug, sampleKeywords);
+
+    expect(await storage.getJobKeywords(group.slug, app.slug)).toEqual(
+      sampleKeywords,
+    );
+    // File lands next to job.md.
+    const dirEntries = await fs.readdir(
+      path.dirname(jobPath(dir, group.slug, app.slug)),
+    );
+    expect(dirEntries).toContain("keywords.json");
+    // updatedAt is bumped.
+    const after = await storage.getApplication(group.slug, app.slug);
+    expect(after!.updatedAt.getTime()).toBeGreaterThan(
+      before!.updatedAt.getTime(),
+    );
+  });
+
+  it("returns null when no keywords have been extracted", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    expect(await storage.getJobKeywords(group.slug, app.slug)).toBeNull();
+  });
+
+  it("returns null on corrupt JSON rather than throwing", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    await fs.writeFile(
+      keywordsPath(dir, group.slug, app.slug),
+      "{ not valid json",
+    );
+    expect(await storage.getJobKeywords(group.slug, app.slug)).toBeNull();
+  });
+
+  it("is gone after the application is deleted", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    await storage.saveJobKeywords(group.slug, app.slug, sampleKeywords);
+    await storage.deleteApplication(group.slug, app.slug);
+    await expect(
+      fs.access(keywordsPath(dir, group.slug, app.slug)),
+    ).rejects.toThrow();
+  });
+
+  it("throws when saving for an unknown application", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await expect(
+      storage.saveJobKeywords(group.slug, "nope", sampleKeywords),
     ).rejects.toThrow(/Application not found/);
   });
 });

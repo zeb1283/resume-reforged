@@ -1,0 +1,99 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import {
+  hashText,
+  matchKeywords,
+  resumeTextCorpus,
+} from "./keywords";
+import { parseResume } from "./resume";
+
+const sampleText = readFileSync(
+  new URL("./fixtures/resume.sample.yaml", import.meta.url),
+  "utf8",
+);
+const sample = parseResume(sampleText);
+if (!sample.ok) throw new Error("resume.sample.yaml must parse for these tests");
+const resume = sample.data;
+
+describe("hashText", () => {
+  it("is stable for the same input and ignores surrounding whitespace", () => {
+    expect(hashText("Senior Platform Engineer")).toBe(
+      hashText("  Senior Platform Engineer  "),
+    );
+  });
+
+  it("differs when the text changes", () => {
+    expect(hashText("Senior Platform Engineer")).not.toBe(
+      hashText("Senior Platform Engineerr"),
+    );
+  });
+
+  it("returns an 8-char hex string", () => {
+    expect(hashText("anything")).toMatch(/^[0-9a-f]{8}$/);
+  });
+});
+
+describe("matchKeywords", () => {
+  it("matches on word boundaries — Java does not match JavaScript", () => {
+    expect(matchKeywords(["Java"], "I write JavaScript daily")).toEqual({
+      matched: [],
+      missing: ["Java"],
+    });
+    expect(matchKeywords(["Java"], "I write Java daily")).toEqual({
+      matched: ["Java"],
+      missing: [],
+    });
+  });
+
+  it("is case-insensitive", () => {
+    expect(matchKeywords(["kubernetes"], "We run Kubernetes").matched).toEqual([
+      "kubernetes",
+    ]);
+  });
+
+  it("matches multi-word phrases literally", () => {
+    const corpus = "Owned the CI/CD pipeline and machine learning platform";
+    expect(matchKeywords(["machine learning", "CI/CD"], corpus)).toEqual({
+      matched: ["machine learning", "CI/CD"],
+      missing: [],
+    });
+  });
+
+  it("matches punctuation variants via the normalized fallback (Node.js ↔ NodeJS)", () => {
+    expect(matchKeywords(["Node.js"], "Built services in NodeJS").matched).toEqual(
+      ["Node.js"],
+    );
+    expect(matchKeywords(["NodeJS"], "Built services in Node.js").matched).toEqual(
+      ["NodeJS"],
+    );
+  });
+
+  it("partitions matched and missing", () => {
+    const result = matchKeywords(
+      ["Kubernetes", "Rust", "Terraform"],
+      "Kubernetes and Terraform experts",
+    );
+    expect(result.matched).toEqual(["Kubernetes", "Terraform"]);
+    expect(result.missing).toEqual(["Rust"]);
+  });
+});
+
+describe("resumeTextCorpus", () => {
+  it("includes human-visible text but not sourceIds", () => {
+    const corpus = resumeTextCorpus(resume);
+    // A known bullet text is present.
+    expect(corpus).toContain("Led migration of 40+ services to Kubernetes");
+    // Skill keywords and org names are present.
+    expect(corpus).toContain("Terraform");
+    expect(corpus).toContain("Northwind Cloud");
+    // sourceIds must never leak in — they would fake keyword matches.
+    expect(corpus).not.toContain("nw-k8s-migration");
+    expect(corpus).not.toContain("fb-slo-dashboards");
+  });
+
+  it("does not include meta or urls", () => {
+    const corpus = resumeTextCorpus(resume);
+    expect(corpus).not.toContain("platform-engineer"); // meta.group slug
+    expect(corpus).not.toContain("github.com/averychen"); // link url
+  });
+});

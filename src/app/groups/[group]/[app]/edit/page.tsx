@@ -24,14 +24,17 @@ export default async function ResumeEditorPage({
   const resumeYaml = await storage.getResumeYaml(group.slug, application.slug);
   // Nothing to edit until tailoring (or branching) produces a resume.yaml.
   if (resumeYaml === null) redirect(`/groups/${group.slug}/${application.slug}`);
-  const [revisions, settings, sourceYaml] = await Promise.all([
-    storage.listRevisions(
-      "resume",
-      resumeDocumentRef(group.slug, application.slug),
-    ),
-    storage.getSettings(),
-    storage.getSourceYaml(),
-  ]);
+  const [revisions, settings, sourceYaml, keywords, jobDescription] =
+    await Promise.all([
+      storage.listRevisions(
+        "resume",
+        resumeDocumentRef(group.slug, application.slug),
+      ),
+      storage.getSettings(),
+      storage.getSourceYaml(),
+      storage.getJobKeywords(group.slug, application.slug),
+      storage.getJobDescription(group.slug, application.slug),
+    ]);
   // Live provenance flags need parsed source; an invalid source just means
   // no flags in the editor (the application page reports the same way).
   const source = parseSourceMaterial(sourceYaml);
@@ -64,6 +67,7 @@ export default async function ResumeEditorPage({
         initialSelection={pickDefaultSelection(settings, providerKeys)}
         source={source.ok ? source.data : null}
         downloadName={pdfDownloadName(application.company, application.title)}
+        coverage={{ keywords, jobDescription }}
       />
     </main>
   );

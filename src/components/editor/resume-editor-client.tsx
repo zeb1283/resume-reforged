@@ -20,6 +20,7 @@ import {
   EditorTabs,
   type EditorTabView,
 } from "@/components/editor/editor-tabs";
+import { KeywordCoveragePanel } from "@/components/editor/keyword-coverage";
 import {
   RevisionHistory,
   type SnapshotView,
@@ -33,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { PROVIDER_LIST } from "@/lib/llm/models";
 import { checkProvenance, checkSkillProvenance } from "@/lib/llm/provenance";
+import type { JobKeywords } from "@/lib/schema/keywords";
 import { resumeSchema, type Resume } from "@/lib/schema/resume";
 import type { ProviderId } from "@/lib/schema/settings";
 import type { SourceMaterial } from "@/lib/schema/source";
@@ -65,6 +67,7 @@ export function ResumeEditorClient({
   initialSelection,
   source,
   downloadName,
+  coverage,
 }: {
   target: DocumentTarget;
   initialText: string;
@@ -77,6 +80,11 @@ export function ResumeEditorClient({
   source: SourceMaterial | null;
   /** File name for the preview PDF download, e.g. "Acme-Platform Engineer.pdf". */
   downloadName: string;
+  /**
+   * JD keyword coverage inputs — only for application resumes (a base resume
+   * has no job description). Absent hides the Coverage tab entirely.
+   */
+  coverage?: { keywords: JobKeywords | null; jobDescription: string };
 }) {
   const router = useRouter();
   const fileName = target.kind === "base" ? "base.yaml" : "resume.yaml";
@@ -88,7 +96,8 @@ export function ResumeEditorClient({
   const [issues, setIssues] = useState<YamlIssue[] | null>(null);
   const [saving, setSaving] = useState(false);
   const [serverIssues, setServerIssues] = useState<YamlIssue[] | null>(null);
-  const [tab, setTab] = useState<"preview" | "history">("preview");
+  const [tab, setTab] = useState<"preview" | "history" | "coverage">("preview");
+  const showCoverage = coverage !== undefined && target.kind === "resume";
   const [viewing, setViewing] = useState<SnapshotView | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [busyRevisionId, setBusyRevisionId] = useState<string | null>(null);
@@ -439,6 +448,15 @@ export function ResumeEditorClient({
           >
             History
           </Button>
+          {showCoverage ? (
+            <Button
+              variant={tab === "coverage" ? "default" : "outline"}
+              size="sm"
+              onClick={() => setTab("coverage")}
+            >
+              Coverage
+            </Button>
+          ) : null}
           <div className="flex-1" />
           {tab === "preview" && rendering ? (
             <span className="text-forge-faint flex items-center gap-1.5 font-mono text-[11px]">
@@ -564,6 +582,16 @@ export function ResumeEditorClient({
               )}
             </div>
           </>
+        ) : tab === "coverage" && coverage && target.kind === "resume" ? (
+          <KeywordCoveragePanel
+            groupSlug={target.group}
+            appSlug={target.app}
+            resumeText={text}
+            keywords={coverage.keywords}
+            jobDescription={coverage.jobDescription}
+            providerKeys={providerKeys}
+            initialSelection={initialSelection}
+          />
         ) : (
           <div className="border-border bg-card flex min-h-0 flex-1 flex-col rounded-lg border">
             <RevisionHistory
