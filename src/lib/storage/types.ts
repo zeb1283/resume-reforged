@@ -81,6 +81,12 @@ export interface CreateApplicationInput {
    * added later on the application page (M18 manual path).
    */
   jobDescription: string;
+  /**
+   * Default true: when the group has a base.yaml, branch it as the starting
+   * resume.yaml (initial revision). False (AI creation mode, M25) skips the copy
+   * so the tailor panel offers "Generate resume"; the base still feeds /api/tailor.
+   */
+  seedFromBase?: boolean;
 }
 
 export interface ApplicationDetailsUpdate {
@@ -130,9 +136,9 @@ export interface Storage {
 
   /**
    * Create an application under a group: writes job.md, and — when the group
-   * already has a base.yaml — branches it as the application's starting
-   * resume.yaml (recording an initial resume revision). Throws if the group
-   * doesn't exist.
+   * already has a base.yaml and `seedFromBase` isn't false — branches it as the
+   * application's starting resume.yaml (recording an initial resume revision).
+   * Throws if the group doesn't exist.
    */
   createApplication(input: CreateApplicationInput): Promise<ApplicationMeta>;
   /** A group's applications, newest first. Throws if the group doesn't exist. */

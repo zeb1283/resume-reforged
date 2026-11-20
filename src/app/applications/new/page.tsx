@@ -12,6 +12,13 @@ export default async function NewApplicationPage({
   const { group } = await searchParams;
   const storage = await getStorage();
   const groups = await storage.listGroups();
+  const options = await Promise.all(
+    groups.map(async ({ slug, name }) => ({
+      slug,
+      name,
+      hasBase: (await storage.getBaseYaml(slug)) !== null,
+    })),
+  );
 
   return (
     <main className="flex-1 overflow-auto">
@@ -21,7 +28,7 @@ export default async function NewApplicationPage({
           description="Paste the job description, then branch from a group's base resume or start a new role group."
         />
         <NewApplicationForm
-          groups={groups.map(({ slug, name }) => ({ slug, name }))}
+          groups={options}
           initialGroup={group ?? null}
         />
       </div>

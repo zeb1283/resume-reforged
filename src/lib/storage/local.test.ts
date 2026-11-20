@@ -685,6 +685,70 @@ describe("base resume + branching", () => {
       storage.listRevisions("resume", `${group.slug}/${app.slug}`),
     ).resolves.toEqual([]);
   });
+
+  it("seedFromBase: false skips the base copy but still writes job.md (M25)", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await storage.saveBaseYaml(group.slug, VALID_RESUME);
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+      seedFromBase: false,
+    });
+
+    await expect(
+      storage.getResumeYaml(group.slug, app.slug),
+    ).resolves.toBeNull();
+    await expect(
+      storage.listRevisions("resume", `${group.slug}/${app.slug}`),
+    ).resolves.toEqual([]);
+    await expect(
+      storage.getJobDescription(group.slug, app.slug),
+    ).resolves.toBe("jd");
+    // The base itself is untouched — it still feeds /api/tailor.
+    await expect(storage.getBaseYaml(group.slug)).resolves.toBe(VALID_RESUME);
+  });
+
+  it("seedFromBase: true branches the base like the default (M25)", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    await storage.saveBaseYaml(group.slug, VALID_RESUME);
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+      seedFromBase: true,
+    });
+
+    await expect(storage.getResumeYaml(group.slug, app.slug)).resolves.toBe(
+      VALID_RESUME,
+    );
+  });
+
+  it("seedFromBase: false with no base matches the no-base case (M25)", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+      seedFromBase: false,
+    });
+
+    await expect(
+      storage.getResumeYaml(group.slug, app.slug),
+    ).resolves.toBeNull();
+    await expect(
+      storage.listRevisions("resume", `${group.slug}/${app.slug}`),
+    ).resolves.toEqual([]);
+    await expect(
+      storage.getJobDescription(group.slug, app.slug),
+    ).resolves.toBe("jd");
+  });
 });
 
 describe("saveResumeYaml", () => {

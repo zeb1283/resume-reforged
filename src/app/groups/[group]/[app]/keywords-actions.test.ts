@@ -50,7 +50,7 @@ describe("extractJobKeywordsAction", () => {
       "platform-engineer",
       "acme-sre",
       "anthropic",
-      "claude-opus-4-8",
+      "claude-opus-5-5",
     );
     expect(result).toEqual({ ok: true });
     expect(saveJobKeywords).toHaveBeenCalledWith(
@@ -59,7 +59,7 @@ describe("extractJobKeywordsAction", () => {
       expect.objectContaining({
         jobHash: hashText("We need a platform engineer."),
         provider: "anthropic",
-        model: "claude-opus-4-8",
+        model: "claude-opus-5-5",
         hard: ["Kubernetes"],
         soft: ["Collaboration"],
       }),
@@ -75,7 +75,7 @@ describe("extractJobKeywordsAction", () => {
       "platform-engineer",
       "acme-sre",
       "anthropic",
-      "claude-opus-4-8",
+      "claude-opus-5-5",
     );
     expect(result).toEqual({
       ok: false,

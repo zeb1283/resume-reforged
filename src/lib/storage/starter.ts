@@ -14,6 +14,9 @@ basics:
   label: Your Title
   email: you@example.com
   location: City, ST
+  # Optional, printed as written on the contact line:
+  # clearance: Active TS/SCI
+  # citizenship: U.S. Citizen
   links:
     - label: GitHub
       url: https://github.com/you

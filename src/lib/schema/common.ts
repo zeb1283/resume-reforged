@@ -14,6 +14,10 @@ export const basicsSchema = z.strictObject({
   email: z.email().optional(),
   phone: z.string().min(1).optional(),
   location: z.string().min(1).optional(),
+  /** Free text printed as written, e.g. "Active TS/SCI with CI Poly". */
+  clearance: z.string().min(1).optional(),
+  /** Free text printed as written, e.g. "U.S. Citizen". */
+  citizenship: z.string().min(1).optional(),
   links: z.array(linkSchema).default([]),
 });
 

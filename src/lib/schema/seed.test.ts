@@ -23,6 +23,23 @@ describe("seedBaseResume", () => {
     expect(resume.skills).toEqual(source.skills);
   });
 
+  it("carries clearance and citizenship from source basics", () => {
+    const withExtras = {
+      ...source,
+      basics: {
+        ...source.basics,
+        clearance: "Active Secret",
+        citizenship: "U.S. Citizen",
+      },
+    };
+    const resume = seedBaseResume(withExtras, meta);
+    expect(resume.basics.clearance).toBe("Active Secret");
+    expect(resume.basics.citizenship).toBe("U.S. Citizen");
+    const yaml = seedBaseResumeYaml(withExtras, meta);
+    const reparsed = parseResume(yaml);
+    expect(reparsed.ok && reparsed.data.basics.clearance).toBe("Active Secret");
+  });
+
   it("leaves the accomplishment sections empty", () => {
     const resume = seedBaseResume(source, meta);
     expect(resume.work).toEqual([]);

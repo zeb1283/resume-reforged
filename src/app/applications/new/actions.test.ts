@@ -35,6 +35,7 @@ describe("createApplicationAction", () => {
       company: "Acme Corp",
       title: "SRE",
       jobDescription: "",
+      creationMode: "manual",
     });
 
     expect(result).toEqual({
@@ -47,6 +48,7 @@ describe("createApplicationAction", () => {
       company: "Acme Corp",
       title: "SRE",
       jobDescription: "",
+      seedFromBase: true,
     });
     expect(revalidatePath).toHaveBeenCalledWith("/");
   });
@@ -58,6 +60,7 @@ describe("createApplicationAction", () => {
       company: "  ",
       title: "SRE",
       jobDescription: "",
+      creationMode: "manual",
     });
 
     expect(result).toEqual({ ok: false, error: "Company is required." });
@@ -71,6 +74,7 @@ describe("createApplicationAction", () => {
       company: "Acme Corp",
       title: "",
       jobDescription: "",
+      creationMode: "manual",
     });
 
     expect(result).toEqual({ ok: false, error: "Job title is required." });
@@ -83,6 +87,7 @@ describe("createApplicationAction", () => {
       company: "Acme Corp",
       title: "SRE",
       jobDescription: "",
+      creationMode: "manual",
     });
 
     expect(result).toEqual({
@@ -90,5 +95,35 @@ describe("createApplicationAction", () => {
       error: "Choose a group to branch from.",
     });
     expect(createApplication).not.toHaveBeenCalled();
+  });
+
+  it("AI creation mode skips seeding from the base (M25)", async () => {
+    await createApplicationAction({
+      mode: "branch",
+      groupSlug: "platform-engineer",
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+      creationMode: "ai",
+    });
+
+    expect(createApplication).toHaveBeenCalledWith(
+      expect.objectContaining({ seedFromBase: false }),
+    );
+  });
+
+  it("manual creation mode seeds from the base (M25)", async () => {
+    await createApplicationAction({
+      mode: "new-group",
+      groupName: "Platform Engineer",
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+      creationMode: "manual",
+    });
+
+    expect(createApplication).toHaveBeenCalledWith(
+      expect.objectContaining({ seedFromBase: true }),
+    );
   });
 });

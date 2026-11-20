@@ -23,18 +23,18 @@ describe("model catalog", () => {
   });
 
   it("isKnownModel accepts catalog models and rejects others", () => {
-    expect(isKnownModel("anthropic", "claude-opus-4-8")).toBe(true);
-    expect(isKnownModel("anthropic", "gpt-5.5")).toBe(false);
-    expect(isKnownModel("openai", "claude-opus-4-8")).toBe(false);
+    expect(isKnownModel("anthropic", "claude-opus-5-5")).toBe(true);
+    expect(isKnownModel("anthropic", "gpt-6.2-astra")).toBe(false);
+    expect(isKnownModel("openai", "claude-opus-5-5")).toBe(false);
   });
 
-  // The spec pins exact model IDs (verified 2026-07-04). This guards against
+  // The spec pins exact model IDs (verified 2026-11-20). This guards against
   // accidental "helpful" edits like appending date suffixes.
   it("pins the exact Anthropic model ids", () => {
     expect(PROVIDERS.anthropic.models.map((m) => m.id)).toEqual([
-      "claude-opus-4-8",
-      "claude-sonnet-5",
-      "claude-haiku-4-5",
+      "claude-opus-5-5",
+      "claude-sonnet-5-5",
+      "claude-haiku-5-5",
     ]);
   });
 });
@@ -63,17 +63,17 @@ describe("getLanguageModel", () => {
   it("routes each provider id to its own AI SDK provider", () => {
     const anthropic = getLanguageModel({
       provider: "anthropic",
-      model: "claude-opus-4-8",
+      model: "claude-opus-5-5",
       apiKey: "k",
     });
     const openai = getLanguageModel({
       provider: "openai",
-      model: "gpt-5.5",
+      model: "gpt-6.2-astra",
       apiKey: "k",
     });
     const google = getLanguageModel({
       provider: "google",
-      model: "gemini-3.5-flash",
+      model: "gemini-4-argon",
       apiKey: "k",
     });
     const providerNames = [anthropic, openai, google].map(
@@ -89,14 +89,14 @@ describe("getLanguageModel", () => {
     expect(() =>
       getLanguageModel({
         provider: "anthropic",
-        model: "claude-opus-4-8",
+        model: "claude-opus-5-5",
         apiKey: "",
       }),
     ).toThrow(/Settings/);
     expect(() =>
       getLanguageModel({
         provider: "openai",
-        model: "gpt-5.5",
+        model: "gpt-6.2-astra",
         apiKey: "   ",
       }),
     ).toThrow(/openai/);

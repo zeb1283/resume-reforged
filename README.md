@@ -17,7 +17,7 @@ A version-controlled central YAML file (`source.yaml`) containing the entirety o
 school, and life experience — every accomplishment, every technology used, everything you are
 even somewhat familiar with. Sections include:
 
-- Basics (name, contact, links)
+- Basics (name, contact, links, optional clearance and citizenship)
 - Summary (raw material the LLM tailors into a 2–3 line summary per job)
 - Education History
 - Work Experience (each organization holds one or more positions, so promotions and
@@ -122,8 +122,10 @@ The home page is the **dashboard**: it lists your role groups and the applicatio
 each, and is where you create groups and applications. **New application** asks for the
 company and job title; the job description is optional (paste it now, or add it later on
 the application page). It then either starts a new role group or branches from an existing
-group — if the group already has a base resume, the new application starts from a copy of
-it. Each group page shows its applications and base resume; each application page shows the
+group, and asks for a starting point: **Tailor with AI** starts empty so the application
+page offers **Generate resume** (the group's base resume still guides generation), while
+**Edit manually** starts from a copy of the group's base resume when it has one. The choice
+defaults to AI when a job description is pasted and to manual when it's empty. Each group page shows its applications and base resume; each application page shows the
 stored job description and the current tailored resume. A **By group / By status** toggle at
 the top of the dashboard switches between the group listing and a pipeline board that
 buckets every application across all groups by its status.
@@ -131,9 +133,10 @@ buckets every application across all groups by its status.
 You don't need an API key to use the tool as a resume store/editor. On a group with no base
 resume yet, **Create base from source** seeds one directly from your source material — your
 basics, education, and skills are prefilled and the work/projects sections start empty for
-you to fill in the editor. New applications then branch from that base, which you edit by
-hand and finalize to a PDF — no LLM involved. If an application was created before its group
-had a base, **Start from group base** on the application page branches the base into it.
+you to fill in the editor. New applications created with **Edit manually** then branch from
+that base, which you edit by hand and finalize to a PDF — no LLM involved. If an application
+has no resume yet (created before its group had a base, or in **Tailor with AI** mode),
+**Start from group base** on the application page branches the base into it.
 
 Nothing is frozen after creation. **rename** next to a group's name on the dashboard
 changes its display name (the slug — used in URLs and folder names — never changes).

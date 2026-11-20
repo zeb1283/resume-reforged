@@ -39,7 +39,7 @@ function keywords(jobHash: string): JobKeywords {
     jobHash,
     extractedAt: "2026-07-06T00:00:00.000Z",
     provider: "anthropic",
-    model: "claude-opus-4-8",
+    model: "claude-opus-5-5",
     hard: [{ keyword: "Kubernetes", variants: ["k8s"] }],
     soft: [{ keyword: "mentorship", variants: [] }],
   };
@@ -52,7 +52,7 @@ function request(): NextRequest {
       group: "platform-engineer",
       app: "acme",
       provider: "anthropic",
-      model: "claude-opus-4-8",
+      model: "claude-opus-5-5",
     }),
   });
 }

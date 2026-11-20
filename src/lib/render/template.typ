@@ -77,6 +77,8 @@
     text(size: 10.5pt, fill: muted, basics.label)
   }
   let parts = ()
+  if "clearance" in basics { parts.push([#basics.clearance]) }
+  if "citizenship" in basics { parts.push([#basics.citizenship]) }
   if "location" in basics { parts.push([#basics.location]) }
   if "email" in basics { parts.push(link("mailto:" + basics.email)[#basics.email]) }
   if "phone" in basics { parts.push([#basics.phone]) }

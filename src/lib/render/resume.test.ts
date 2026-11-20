@@ -91,6 +91,22 @@ describe("renderResume", () => {
     expect(pageCount).toBe(1);
   });
 
+  it("renders clearance and citizenship on the contact line", () => {
+    const sample = fixture("resume.sample.yaml");
+    const resume: Resume = {
+      ...sample,
+      basics: {
+        ...sample.basics,
+        clearance: "Active TS/SCI with CI Poly",
+        citizenship: "U.S. Citizen",
+      },
+    };
+    const { pdf, pageCount, warnings } = renderResume(resume);
+    expect(pdf.subarray(0, 5).toString("ascii")).toBe("%PDF-");
+    expect(pageCount).toBe(1);
+    expect(warnings).toEqual([]);
+  });
+
   it("treats Typst markup in user text as literal data, not code", () => {
     const hostile = `#panic("boom") *bold* @ref <label> \`raw\` $x^2$ ]#let x = 1[`;
     const resume: Resume = {
@@ -98,6 +114,8 @@ describe("renderResume", () => {
         name: hostile,
         label: hostile,
         location: hostile,
+        clearance: hostile,
+        citizenship: hostile,
         links: [],
       },
       education: [],

@@ -255,7 +255,7 @@ describe("tailorResume", () => {
       jobHash: "deadbeef",
       extractedAt: "2026-07-06T00:00:00.000Z",
       provider: "anthropic",
-      model: "claude-opus-4-8",
+      model: "claude-opus-5-5",
       hard: [{ keyword: "Kubernetes", variants: ["k8s", "K8S"] }],
       soft: [{ keyword: "mentorship", variants: ["mentored"] }],
     };

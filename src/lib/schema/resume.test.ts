@@ -81,6 +81,30 @@ describe("resumeSchema", () => {
     expect(result.success).toBe(true);
   });
 
+  it("accepts optional basics.clearance and basics.citizenship", () => {
+    const result = resumeSchema.safeParse({
+      basics: {
+        name: "Avery Chen",
+        clearance: "Active TS/SCI",
+        citizenship: "U.S. Citizen",
+      },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.basics.clearance).toBe("Active TS/SCI");
+      expect(result.data.basics.citizenship).toBe("U.S. Citizen");
+    }
+  });
+
+  it("rejects empty basics.clearance / basics.citizenship", () => {
+    for (const key of ["clearance", "citizenship"]) {
+      const result = resumeSchema.safeParse({
+        basics: { name: "Avery Chen", [key]: "" },
+      });
+      expect(result.success).toBe(false);
+    }
+  });
+
   it("requires basics.name", () => {
     const result = resumeSchema.safeParse({ basics: {} });
     expect(result.success).toBe(false);

@@ -20,10 +20,12 @@ export interface ProviderInfo {
 }
 
 /**
- * Model IDs verified against each provider's current docs on 2026-07-04
- * (Anthropic models overview, OpenAI models docs, Gemini API models/changelog).
+ * Model IDs verified against each provider's current docs on 2026-11-20
+ * (Anthropic models overview, OpenAI models docs, Gemini API models page).
  * IDs are exact strings — no date suffixes, no invented variants.
- * Claude Fable 5 is deliberately left out (owner's call, 2026-07-04).
+ * Claude Fable is deliberately left out (owner's call, 2026-07-04).
+ * The @ai-sdk providers detect capabilities (e.g. max output tokens) from the
+ * ID string, so a new ID may need a provider bump — check before adding one.
  */
 export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
   anthropic: {
@@ -31,33 +33,33 @@ export const PROVIDERS: Record<ProviderId, ProviderInfo> = {
     label: "Anthropic",
     keyPlaceholder: "sk-ant-…",
     models: [
-      { id: "claude-opus-4-8", label: "Claude Opus 4.8" },
-      { id: "claude-sonnet-5", label: "Claude Sonnet 5" },
-      { id: "claude-haiku-4-5", label: "Claude Haiku 4.5" },
+      { id: "claude-opus-5-5", label: "Claude Opus 5.5" },
+      { id: "claude-sonnet-5-5", label: "Claude Sonnet 5.5" },
+      { id: "claude-haiku-5-5", label: "Claude Haiku 5.5" },
     ],
-    defaultModel: "claude-opus-4-8",
+    defaultModel: "claude-opus-5-5",
   },
   openai: {
     id: "openai",
     label: "OpenAI",
     keyPlaceholder: "sk-…",
     models: [
-      { id: "gpt-5.5", label: "GPT-5.5" },
-      { id: "gpt-5.4", label: "GPT-5.4" },
-      { id: "gpt-5.4-mini", label: "GPT-5.4 mini" },
+      { id: "gpt-6.2-astra", label: "GPT-6.2 Astra" },
+      { id: "gpt-6.2-sol", label: "GPT-6.2 Sol" },
+      { id: "gpt-6.1-terra", label: "GPT-6.1 Terra" },
     ],
-    defaultModel: "gpt-5.5",
+    defaultModel: "gpt-6.2-astra",
   },
   google: {
     id: "google",
     label: "Google",
     keyPlaceholder: "AIza…",
     models: [
-      { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash" },
-      { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (preview)" },
-      { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite" },
+      { id: "gemini-4-carbon", label: "Gemini 4 Carbon" },
+      { id: "gemini-4-argon", label: "Gemini 4 Argon" },
+      { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen" },
     ],
-    defaultModel: "gemini-3.5-flash",
+    defaultModel: "gemini-4-argon",
   },
 };
 

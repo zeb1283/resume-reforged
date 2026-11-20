@@ -11,6 +11,12 @@ export interface NewApplicationInput {
   company: string;
   title: string;
   jobDescription: string;
+  /**
+   * M25: "ai" starts with no resume.yaml (the tailor panel offers "Generate
+   * resume"; the group base still feeds /api/tailor as context); "manual"
+   * branches the group base when it has one.
+   */
+  creationMode: "ai" | "manual";
 }
 
 export type CreateApplicationResult =
@@ -41,6 +47,7 @@ export async function createApplicationAction(
       company,
       title,
       jobDescription: input.jobDescription,
+      seedFromBase: input.creationMode === "manual",
     });
     revalidatePath("/");
     return {

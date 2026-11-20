@@ -293,19 +293,22 @@ export class LocalStorage implements Storage {
     );
     this.db.insert(applications).values(row).run();
 
-    // Branch: the group's base resume is the application's starting point.
-    const baseYaml = await this.getBaseYaml(group.slug);
-    if (baseYaml !== null) {
-      await fs.writeFile(
-        resumeYamlPath(this.dir, group.slug, row.slug),
-        baseYaml,
-      );
-      await this.recordRevision(
-        "resume",
-        resumeDocumentRef(group.slug, row.slug),
-        baseYaml,
-        "Branched from group base",
-      );
+    // Branch: the group's base resume is the application's starting point —
+    // unless AI creation mode (M25) asked to start empty.
+    if (input.seedFromBase ?? true) {
+      const baseYaml = await this.getBaseYaml(group.slug);
+      if (baseYaml !== null) {
+        await fs.writeFile(
+          resumeYamlPath(this.dir, group.slug, row.slug),
+          baseYaml,
+        );
+        await this.recordRevision(
+          "resume",
+          resumeDocumentRef(group.slug, row.slug),
+          baseYaml,
+          "Branched from group base",
+        );
+      }
     }
     return { ...row, groupSlug: group.slug };
   }
