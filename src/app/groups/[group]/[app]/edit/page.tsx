@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ResumeEditorClient } from "@/components/editor/resume-editor-client";
-import { PROVIDER_LIST, pickDefaultSelection } from "@/lib/llm/models";
-import type { ProviderId } from "@/lib/schema/settings";
+import { pickDefaultSelection, providerKeyFlags } from "@/lib/llm/models";
 import { parseSourceMaterial } from "@/lib/schema/source";
 import { getStorage, resumeDocumentRef } from "@/lib/storage";
 import { pdfDownloadName } from "@/lib/utils";
@@ -38,9 +37,7 @@ export default async function ResumeEditorPage({
   // Live provenance flags need parsed source; an invalid source just means
   // no flags in the editor (the application page reports the same way).
   const source = parseSourceMaterial(sourceYaml);
-  const providerKeys = Object.fromEntries(
-    PROVIDER_LIST.map((p) => [p.id, Boolean(settings.apiKeys[p.id]?.trim())]),
-  ) as Record<ProviderId, boolean>;
+  const providerKeys = providerKeyFlags(settings);
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-3 p-3.5">

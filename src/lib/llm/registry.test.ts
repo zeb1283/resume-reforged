@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { PROVIDER_IDS } from "@/lib/schema/settings";
-import { isKnownModel, PROVIDER_LIST, PROVIDERS } from "./models";
+import {
+  isKnownModel,
+  PROVIDER_LIST,
+  PROVIDERS,
+  providerKeyFlags,
+} from "./models";
 import { getLanguageModel } from "./registry";
 
 describe("model catalog", () => {
@@ -31,6 +36,14 @@ describe("model catalog", () => {
       "claude-sonnet-5",
       "claude-haiku-4-5",
     ]);
+  });
+});
+
+describe("providerKeyFlags", () => {
+  it("flags only providers with a non-blank key", () => {
+    expect(
+      providerKeyFlags({ apiKeys: { anthropic: "sk-ant-x", openai: "   " } }),
+    ).toEqual({ anthropic: true, openai: false, google: false });
   });
 });
 

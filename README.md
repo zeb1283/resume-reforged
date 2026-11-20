@@ -191,9 +191,21 @@ posting names — verbatim, never invented — and stores them as `keywords.json
 `job.md`. The tab then shows, missing-first, which of those keywords your resume covers and
 which it doesn't (e.g. "9/14 hard · 3/5 soft keywords covered"), and — because matching is
 recomputed against the live editor text — the counts move as you type, so you can close gaps
-and watch them turn green without re-extracting. Editing the job description trips a
-"re-extract to refresh" banner. Coverage is purely informational: it never blocks tailoring,
-saving, or finalizing.
+and watch them turn green without re-extracting. Matching stays deterministic but isn't
+strict-literal: at extraction the LLM also records **match variants** for each keyword —
+alternate forms of the same thing (mentorship ↔ mentored, GCP ↔ Google Cloud Platform) — so a
+"Mentored two engineers" bullet counts toward the `mentorship` keyword. Editing the job
+description trips a "re-extract to refresh" banner. Coverage is purely informational: it never
+blocks tailoring, saving, or finalizing.
+
+If a keyword is missing because you genuinely did it but never wrote it into your source
+material, **click the missing chip** to claim it without leaving the editor: quick-add it to a
+source skills group, tag an existing source bullet with it, or **describe it** and let the
+intake pipeline draft bullets (reviewed and ticked before they land, existing containers only
+— the same rules as "Add accomplishment"). The claim is saved to your source as a new
+revision. The chip stays red until you actually add the keyword to the *resume* — coverage
+reflects the resume, and claiming only makes the keyword available (and source-vouched) to
+draw from.
 
 When the resume is ready, hit **Finalize to PDF** on the application page: the current
 content is locked to a revision and rendered into the application's `final/` folder as

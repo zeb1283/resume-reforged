@@ -25,6 +25,7 @@ import {
   type Resume,
   type ResumeMeta,
 } from "@/lib/schema/resume";
+import type { JobKeywords } from "@/lib/schema/keywords";
 import type { SourceMaterial } from "@/lib/schema/source";
 import {
   checkProvenance,
@@ -51,7 +52,7 @@ Produce a one-page resume by SELECTING entries and bullets from the source mater
 Hard rules (a violation makes the output worthless):
 - Use only facts present in the source material. Never invent or embellish employers, roles, titles, dates, locations, links, skills, metrics, or accomplishments. Never add, change, or round a number.
 - Every bullet you output must copy the \`id\` of the source bullet it came from into its \`sourceId\` field. Never output a bullet without a corresponding source bullet.
-- You may shorten or reorder a bullet's wording, but its facts must remain exactly the source bullet's facts.
+- You may shorten or reorder a bullet's wording, but its facts must remain exactly the source bullet's facts. You may additionally name technologies or skills listed in that same bullet's \`skills\` tags (e.g. a bullet tagged \`Kubernetes\` about EKS work may say "Kubernetes (EKS)") — never skills tagged on other bullets.
 - You may omit anything; you may never add anything.
 - Keep \`basics\` exactly as in the source material (links irrelevant to the job may be omitted).
 - Work entries group an organization's positions: keep every position under its source organization with its role, dates, and location unchanged, and never move a bullet to a different position.
@@ -89,6 +90,12 @@ export interface TailorInput {
   baseResume?: Resume;
   /** Group/role/job linkage, stamped into the result's `meta` block. */
   meta?: ResumeMeta;
+  /**
+   * Extracted JD keywords (M20/M22), passed only when present **and fresh**
+   * (freshness gated by the caller). When set, tailoring aims bullets/skills at
+   * these keywords where the source supports them.
+   */
+  keywords?: JobKeywords;
 }
 
 export interface TailorResult {
@@ -208,7 +215,11 @@ export function buildTailoringPrompt({
   source,
   jobDescription,
   baseResume,
-}: Pick<TailorInput, "source" | "jobDescription" | "baseResume">): string {
+  keywords,
+}: Pick<
+  TailorInput,
+  "source" | "jobDescription" | "baseResume" | "keywords"
+>): string {
   const sections = [
     `## Job description\n\n${jobDescription.trim()}`,
     `## Source material (YAML)\n\n${stringify(source)}`,
@@ -218,7 +229,37 @@ export function buildTailoringPrompt({
       `## Base resume to start from (YAML)\n\n${stringify(baseResume)}`,
     );
   }
+  if (keywords !== undefined) {
+    sections.push(buildTargetKeywordsSection(keywords));
+  }
   return sections.join("\n\n");
+}
+
+/**
+ * The `## Target keywords` prompt section (M24): the extracted hard/soft JD
+ * keywords fed back as explicit targets so tailoring aims at what the coverage
+ * report measures. Only **display keywords** appear here — variants are
+ * matcher-internal and would invite the model to scatter near-synonyms.
+ */
+function buildTargetKeywordsSection(keywords: JobKeywords): string {
+  const hard = keywords.hard.map((entry) => entry.keyword);
+  const soft = keywords.soft.map((entry) => entry.keyword);
+  const lines = [
+    "## Target keywords",
+    "",
+    "The coverage report scores this resume against the keywords below (extracted from the job description). Aim to make them appear:",
+    "",
+    "- Prefer selecting and wording bullets and skills so these keywords appear where the source material supports them (including via the bullet-tag carve-out in the hard rules above).",
+    "- Never force an unsupported keyword — a keyword the source material can't back stays missing; that is the correct outcome, not a failure.",
+    "- Demonstrate soft keywords in bullet wording (e.g. \"Mentored…\"), not by listing them in the skills section.",
+  ];
+  if (hard.length > 0) {
+    lines.push("", `Hard keywords: ${hard.join(", ")}`);
+  }
+  if (soft.length > 0) {
+    lines.push("", `Soft keywords: ${soft.join(", ")}`);
+  }
+  return lines.join("\n");
 }
 
 function assertJobDescription(input: TailorInput): void {
@@ -227,18 +268,22 @@ function assertJobDescription(input: TailorInput): void {
   }
 }
 
-function finalize(object: GeneratedResume, input: TailorInput): TailorResult {
-  const generated: Resume =
-    input.meta === undefined ? object : { ...object, meta: input.meta };
+// Shared post-processing for tailoring and trimming: stamp `meta` (the model
+// never emits it), repair placement, then run the provenance checks.
+function finalize(
+  object: GeneratedResume,
+  { source, meta }: { source: SourceMaterial; meta?: ResumeMeta },
+): TailorResult {
+  const generated: Resume = meta === undefined ? object : { ...object, meta };
   // Models sometimes drop a bullet under a sibling position despite the
   // prompt; `sourceId` is ground truth for placement, so repair it
   // deterministically before the provenance check flags what's left.
-  const resume = rehomeMisplacedBullets(generated, input.source);
+  const resume = rehomeMisplacedBullets(generated, source);
   return {
     resume,
     yaml: stringify(resume),
-    provenance: checkProvenance(resume, input.source),
-    skillFlags: checkSkillProvenance(resume, input.source),
+    provenance: checkProvenance(resume, source),
+    skillFlags: checkSkillProvenance(resume, source),
   };
 }
 
@@ -324,19 +369,12 @@ export async function trimResumeToFit(input: TrimInput): Promise<TailorResult> {
     system: TRIM_SYSTEM_PROMPT,
     prompt: buildTrimPrompt(input),
   });
-  // The model never emits `meta`; carry the original linkage/style through.
-  const trimmed: Resume =
-    input.resume.meta === undefined
-      ? result.output
-      : { ...result.output, meta: input.resume.meta };
-  // Same placement repair as tailoring — a trim pass can misplace too.
-  const resume = rehomeMisplacedBullets(trimmed, input.source);
-  return {
-    resume,
-    yaml: stringify(resume),
-    provenance: checkProvenance(resume, input.source),
-    skillFlags: checkSkillProvenance(resume, input.source),
-  };
+  // Carry the original linkage/style through; a trim pass can misplace
+  // bullets too, so the same placement repair applies.
+  return finalize(result.output, {
+    source: input.source,
+    meta: input.resume.meta,
+  });
 }
 
 export interface TailorStreamHandle {

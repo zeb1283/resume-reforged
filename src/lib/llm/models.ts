@@ -70,6 +70,18 @@ export function isKnownModel(provider: ProviderId, model: string): boolean {
 }
 
 /**
+ * Which providers have a non-blank API key — booleans only, safe to pass to
+ * client components (the keys themselves never leave the server).
+ */
+export function providerKeyFlags(
+  settings: Settings,
+): Record<ProviderId, boolean> {
+  return Object.fromEntries(
+    PROVIDER_LIST.map((p) => [p.id, Boolean(settings.apiKeys[p.id]?.trim())]),
+  ) as Record<ProviderId, boolean>;
+}
+
+/**
  * The "provider:model" to preselect in a model picker: the user's remembered
  * default when it's still valid, else the first provider with a key, else
  * Anthropic. Shared by the tailor panel and the editor's trim control.

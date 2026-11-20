@@ -874,8 +874,11 @@ describe("job keywords", () => {
     extractedAt: "2026-07-06T00:00:00.000Z",
     provider: "anthropic",
     model: "claude-opus-4-8",
-    hard: ["Kubernetes", "Terraform"],
-    soft: ["Collaboration"],
+    hard: [
+      { keyword: "Kubernetes", variants: ["k8s"] },
+      { keyword: "Terraform", variants: [] },
+    ],
+    soft: [{ keyword: "Collaboration", variants: ["collaborate"] }],
   };
 
   it("saves and reads keywords back, next to job.md", async () => {
@@ -931,6 +934,30 @@ describe("job keywords", () => {
     await fs.writeFile(
       keywordsPath(dir, group.slug, app.slug),
       "{ not valid json",
+    );
+    expect(await storage.getJobKeywords(group.slug, app.slug)).toBeNull();
+  });
+
+  it("returns null for a legacy string-array keywords.json (no upgrade path)", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    // Pre-M22 shape: hard/soft were string arrays, not entry objects.
+    await fs.writeFile(
+      keywordsPath(dir, group.slug, app.slug),
+      JSON.stringify({
+        jobHash: "abcd1234",
+        extractedAt: "2026-07-06T00:00:00.000Z",
+        provider: "anthropic",
+        model: "claude-opus-4-8",
+        hard: ["Kubernetes", "Terraform"],
+        soft: ["Collaboration"],
+      }),
     );
     expect(await storage.getJobKeywords(group.slug, app.slug)).toBeNull();
   });

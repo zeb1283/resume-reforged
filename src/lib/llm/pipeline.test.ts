@@ -250,6 +250,33 @@ describe("tailorResume", () => {
     expect(withoutBase).not.toContain("Base resume to start from");
   });
 
+  it("appends the target-keywords section only when keywords are given", async () => {
+    const keywords = {
+      jobHash: "deadbeef",
+      extractedAt: "2026-07-06T00:00:00.000Z",
+      provider: "anthropic",
+      model: "claude-opus-4-8",
+      hard: [{ keyword: "Kubernetes", variants: ["k8s", "K8S"] }],
+      soft: [{ keyword: "mentorship", variants: ["mentored"] }],
+    };
+
+    const withKeywords = buildTailoringPrompt({
+      source,
+      jobDescription: "JD",
+      keywords,
+    });
+    expect(withKeywords).toContain("## Target keywords");
+    expect(withKeywords).toContain("Never force an unsupported keyword");
+    // Display keywords are listed; variants are matcher-internal and never
+    // appear in the section (the keyword lines carry no variant tokens). The
+    // source YAML itself mentions "k8s", so assert the lines, not the prompt.
+    expect(withKeywords).toContain("Hard keywords: Kubernetes\n");
+    expect(withKeywords).toMatch(/Soft keywords: mentorship\s*$/);
+
+    const withoutKeywords = buildTailoringPrompt({ source, jobDescription: "JD" });
+    expect(withoutKeywords).not.toContain("## Target keywords");
+  });
+
   it("rejects an empty job description before calling the model", async () => {
     const model = mockModel(goodResume);
     await expect(
@@ -413,6 +440,13 @@ describe("tailorResume", () => {
     // M21: bullet/summary acronym guidance mirrors the JD's terminology.
     expect(TAILORING_SYSTEM_PROMPT).toContain(
       "Match the job description's terminology",
+    );
+    // M24: the tag-surfacing carve-out on the "facts must remain" hard rule.
+    expect(TAILORING_SYSTEM_PROMPT).toContain(
+      "name technologies or skills listed in that same bullet's \`skills\` tags",
+    );
+    expect(TAILORING_SYSTEM_PROMPT).toContain(
+      "never skills tagged on other bullets",
     );
   });
 });

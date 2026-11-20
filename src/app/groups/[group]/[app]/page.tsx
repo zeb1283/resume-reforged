@@ -7,7 +7,7 @@ import {
 } from "@/components/edit-controls";
 import { StatusSelect } from "@/components/status-select";
 import { Button } from "@/components/ui/button";
-import { PROVIDER_LIST, pickDefaultSelection } from "@/lib/llm/models";
+import { pickDefaultSelection, providerKeyFlags } from "@/lib/llm/models";
 import {
   checkProvenance,
   checkSkillProvenance,
@@ -15,7 +15,6 @@ import {
   type SkillProvenanceFlag,
 } from "@/lib/llm/provenance";
 import { parseResume } from "@/lib/schema/resume";
-import type { ProviderId } from "@/lib/schema/settings";
 import { parseSourceMaterial } from "@/lib/schema/source";
 import { getStorage } from "@/lib/storage";
 import { FinalizePanel } from "./finalize-panel";
@@ -64,9 +63,7 @@ export default async function ApplicationPage({
       storage.listFinalPdfs(groupSlug, appSlug),
     ]);
 
-  const providerKeys = Object.fromEntries(
-    PROVIDER_LIST.map((p) => [p.id, Boolean(settings.apiKeys[p.id]?.trim())]),
-  ) as Record<ProviderId, boolean>;
+  const providerKeys = providerKeyFlags(settings);
 
   // Provenance is recomputed from the documents on every render, so it stays
   // honest after hand edits, restores, and regenerations alike.

@@ -46,7 +46,7 @@ export async function extractJobKeywordsAction(
       apiKey: settings.apiKeys[provider] ?? "",
     });
   } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : "" };
+    return { ok: false, error: error instanceof Error ? error.message : String(error) };
   }
 
   let extracted;

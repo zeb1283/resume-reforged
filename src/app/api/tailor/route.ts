@@ -3,6 +3,7 @@ import { z } from "zod";
 import { isKnownModel } from "@/lib/llm/models";
 import { streamTailoredResume } from "@/lib/llm/pipeline";
 import { getLanguageModel } from "@/lib/llm/registry";
+import { hashText } from "@/lib/schema/keywords";
 import { parseResume, type Resume } from "@/lib/schema/resume";
 import { providerIdSchema } from "@/lib/schema/settings";
 import { parseSourceMaterial } from "@/lib/schema/source";
@@ -45,12 +46,14 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const [settings, jobDescription, sourceText, baseText] = await Promise.all([
-    storage.getSettings(),
-    storage.getJobDescription(groupSlug, appSlug),
-    storage.getSourceYaml(),
-    storage.getBaseYaml(groupSlug),
-  ]);
+  const [settings, jobDescription, sourceText, baseText, jobKeywords] =
+    await Promise.all([
+      storage.getSettings(),
+      storage.getJobDescription(groupSlug, appSlug),
+      storage.getSourceYaml(),
+      storage.getBaseYaml(groupSlug),
+      storage.getJobKeywords(groupSlug, appSlug),
+    ]);
 
   if (jobDescription.trim() === "") {
     return badRequest("This application has no job description.");
@@ -83,11 +86,19 @@ export async function POST(request: NextRequest) {
     return badRequest(error instanceof Error ? error.message : String(error));
   }
 
+  // Stale keywords describe a different JD and must not steer tailoring — only
+  // pass them when they were extracted from the current job.md.
+  const keywords =
+    jobKeywords && jobKeywords.jobHash === hashText(jobDescription)
+      ? jobKeywords
+      : undefined;
+
   const handle = streamTailoredResume({
     model: languageModel,
     source: source.data,
     jobDescription,
     baseResume,
+    keywords,
     meta: { group: group.slug, role: group.name, job: application.slug },
   });
 

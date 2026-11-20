@@ -1,5 +1,4 @@
-import { pickDefaultSelection, PROVIDER_LIST } from "@/lib/llm/models";
-import type { ProviderId } from "@/lib/schema/settings";
+import { pickDefaultSelection, providerKeyFlags } from "@/lib/llm/models";
 import { parseSourceMaterial } from "@/lib/schema/source";
 import { listIntakeContainers } from "@/lib/schema/source-intake";
 import { getStorage, SOURCE_DOCUMENT_REF } from "@/lib/storage";
@@ -19,9 +18,7 @@ export default async function SourcePage() {
   // the intake button disabled with a hint.
   const parsed = parseSourceMaterial(text);
   const containers = parsed.ok ? listIntakeContainers(parsed.data) : null;
-  const providerKeys = Object.fromEntries(
-    PROVIDER_LIST.map((p) => [p.id, Boolean(settings.apiKeys[p.id]?.trim())]),
-  ) as Record<ProviderId, boolean>;
+  const providerKeys = providerKeyFlags(settings);
 
   return (
     <main className="flex min-h-0 flex-1 flex-col p-3.5">

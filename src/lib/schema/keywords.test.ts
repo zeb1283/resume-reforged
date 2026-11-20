@@ -4,8 +4,14 @@ import {
   hashText,
   matchKeywords,
   resumeTextCorpus,
+  type KeywordEntry,
 } from "./keywords";
 import { parseResume } from "./resume";
+
+/** Terse helper: string → keyword-only entry, or [display, ...variants]. */
+function entry(keyword: string, ...variants: string[]): KeywordEntry {
+  return { keyword, variants };
+}
 
 const sampleText = readFileSync(
   new URL("./fixtures/resume.sample.yaml", import.meta.url),
@@ -35,45 +41,77 @@ describe("hashText", () => {
 
 describe("matchKeywords", () => {
   it("matches on word boundaries — Java does not match JavaScript", () => {
-    expect(matchKeywords(["Java"], "I write JavaScript daily")).toEqual({
+    expect(matchKeywords([entry("Java")], "I write JavaScript daily")).toEqual({
       matched: [],
       missing: ["Java"],
     });
-    expect(matchKeywords(["Java"], "I write Java daily")).toEqual({
+    expect(matchKeywords([entry("Java")], "I write Java daily")).toEqual({
       matched: ["Java"],
       missing: [],
     });
   });
 
   it("is case-insensitive", () => {
-    expect(matchKeywords(["kubernetes"], "We run Kubernetes").matched).toEqual([
-      "kubernetes",
-    ]);
+    expect(
+      matchKeywords([entry("kubernetes")], "We run Kubernetes").matched,
+    ).toEqual(["kubernetes"]);
   });
 
   it("matches multi-word phrases literally", () => {
     const corpus = "Owned the CI/CD pipeline and machine learning platform";
-    expect(matchKeywords(["machine learning", "CI/CD"], corpus)).toEqual({
+    expect(
+      matchKeywords([entry("machine learning"), entry("CI/CD")], corpus),
+    ).toEqual({
       matched: ["machine learning", "CI/CD"],
       missing: [],
     });
   });
 
   it("matches punctuation variants via the normalized fallback (Node.js ↔ NodeJS)", () => {
-    expect(matchKeywords(["Node.js"], "Built services in NodeJS").matched).toEqual(
-      ["Node.js"],
-    );
-    expect(matchKeywords(["NodeJS"], "Built services in Node.js").matched).toEqual(
-      ["NodeJS"],
-    );
+    expect(
+      matchKeywords([entry("Node.js")], "Built services in NodeJS").matched,
+    ).toEqual(["Node.js"]);
+    expect(
+      matchKeywords([entry("NodeJS")], "Built services in Node.js").matched,
+    ).toEqual(["NodeJS"]);
   });
 
   it("partitions matched and missing", () => {
     const result = matchKeywords(
-      ["Kubernetes", "Rust", "Terraform"],
+      [entry("Kubernetes"), entry("Rust"), entry("Terraform")],
       "Kubernetes and Terraform experts",
     );
     expect(result.matched).toEqual(["Kubernetes", "Terraform"]);
+    expect(result.missing).toEqual(["Rust"]);
+  });
+
+  it("matches an entry when only a variant is in the corpus", () => {
+    // "mentorship" never appears literally, but the "mentored" variant does.
+    const result = matchKeywords(
+      [entry("mentorship", "mentored", "mentoring")],
+      "Mentored two junior engineers to promotion",
+    );
+    expect(result.matched).toEqual(["mentorship"]);
+    expect(result.missing).toEqual([]);
+  });
+
+  it("reports the display keyword (not the variant) when matched via a variant", () => {
+    const result = matchKeywords(
+      [entry("GCP", "Google Cloud Platform", "Google Cloud")],
+      "Deployed workloads on Google Cloud Platform",
+    );
+    expect(result.matched).toEqual(["GCP"]);
+    // The variant text must never leak into either list.
+    expect(result.matched).not.toContain("Google Cloud Platform");
+    expect(result.missing).not.toContain("Google Cloud Platform");
+  });
+
+  it("lands an entry with no keyword or variant hit in missing", () => {
+    const result = matchKeywords(
+      [entry("Rust", "rustlang")],
+      "We build in Go and Python",
+    );
+    expect(result.matched).toEqual([]);
     expect(result.missing).toEqual(["Rust"]);
   });
 });

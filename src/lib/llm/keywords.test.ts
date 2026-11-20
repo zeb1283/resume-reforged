@@ -27,20 +27,32 @@ function mockModel(object: unknown) {
 }
 
 describe("extractJobKeywords", () => {
-  it("tidies and case-insensitively dedupes sloppy output", async () => {
+  it("tidies entries: trims, drops empty keywords/variants, dedupes", async () => {
     const result = await extractJobKeywords({
       model: mockModel({
-        hard: ["  Kubernetes  ", "kubernetes", "", "Terraform"],
-        soft: ["Collaboration", " ", "collaboration"],
+        hard: [
+          { keyword: "  Kubernetes  ", variants: [] },
+          { keyword: "kubernetes", variants: ["k8s"] }, // dup keyword → dropped
+          { keyword: "", variants: ["x"] }, // empty keyword → dropped
+          {
+            keyword: "GCP",
+            // blank variant dropped; dup of keyword folded; dup variant folded
+            variants: [" ", "gcp", "Google Cloud", "google cloud"],
+          },
+        ],
+        soft: [{ keyword: "Collaboration", variants: [] }],
       }),
       jobDescription: "We need a platform engineer.",
     });
-    expect(result.hard).toEqual(["Kubernetes", "Terraform"]);
-    expect(result.soft).toEqual(["Collaboration"]);
+    expect(result.hard).toEqual([
+      { keyword: "Kubernetes", variants: [] },
+      { keyword: "GCP", variants: ["Google Cloud"] },
+    ]);
+    expect(result.soft).toEqual([{ keyword: "Collaboration", variants: [] }]);
   });
 
   it("rejects an empty job description before calling the model", async () => {
-    const model = mockModel({ hard: ["x"], soft: [] });
+    const model = mockModel({ hard: [{ keyword: "x", variants: [] }], soft: [] });
     await expect(
       extractJobKeywords({ model, jobDescription: "   " }),
     ).rejects.toThrow(/empty/i);
@@ -50,14 +62,14 @@ describe("extractJobKeywords", () => {
   it("rejects when both lists come back empty", async () => {
     await expect(
       extractJobKeywords({
-        model: mockModel({ hard: ["  "], soft: [] }),
+        model: mockModel({ hard: [{ keyword: "  ", variants: [] }], soft: [] }),
         jobDescription: "jd",
       }),
     ).rejects.toThrow(/no keywords/i);
   });
 
   it("sends the JD marker and system prompt", async () => {
-    const model = mockModel({ hard: ["x"], soft: [] });
+    const model = mockModel({ hard: [{ keyword: "x", variants: [] }], soft: [] });
     await extractJobKeywords({
       model,
       jobDescription: "UNIQUE-JD-MARKER",
@@ -84,6 +96,15 @@ describe("keyword prompt and wire schema", () => {
     expect(KEYWORD_SYSTEM_PROMPT).toContain("hard:");
     expect(KEYWORD_SYSTEM_PROMPT).toContain("soft:");
     expect(KEYWORD_SYSTEM_PROMPT).toContain("Never invent");
+  });
+
+  it("system prompt pins the variant rules (same thing; never infer)", () => {
+    expect(KEYWORD_SYSTEM_PROMPT).toContain("SAME thing");
+    // The never-infer examples the matcher must not make.
+    expect(KEYWORD_SYSTEM_PROMPT).toContain("Java ↛ JVM");
+    expect(KEYWORD_SYSTEM_PROMPT).toContain("Kubernetes ↛ EKS");
+    // Punctuation-only variants are unnecessary (fallback already merges them).
+    expect(KEYWORD_SYSTEM_PROMPT).toContain("Node.js / NodeJS");
   });
 
   it("keeps grammar-hostile constraint keywords out of the wire schema", () => {

@@ -2,6 +2,16 @@ import { z } from "zod";
 import { normalizeSkillToken } from "@/lib/llm/provenance";
 import type { Resume } from "./resume";
 
+// One JD keyword plus its match variants — alternate forms of the *same thing*
+// (morphological forms, acronym ↔ spelled-out) the LLM emits once at extraction.
+// The matcher checks the display `keyword` or any variant, staying deterministic
+// (no synonym logic lives in the matcher — variants come from extraction only).
+export const keywordEntrySchema = z.strictObject({
+  keyword: z.string(), // display form, verbatim from the JD
+  variants: z.array(z.string()), // alternate forms of the same thing ([] is fine)
+});
+export type KeywordEntry = z.infer<typeof keywordEntrySchema>;
+
 // The extracted keyword lists for one application, stored as keywords.json
 // next to job.md. Only the *extracted* lists live here — matched/missing are
 // always recomputed against the current resume, never persisted.
@@ -10,8 +20,8 @@ export const jobKeywordsSchema = z.strictObject({
   extractedAt: z.string(), // ISO timestamp
   provider: z.string(),
   model: z.string(),
-  hard: z.array(z.string()),
-  soft: z.array(z.string()),
+  hard: z.array(keywordEntrySchema),
+  soft: z.array(keywordEntrySchema),
 });
 export type JobKeywords = z.infer<typeof jobKeywordsSchema>;
 
@@ -95,17 +105,38 @@ function escapeRegExp(value: string): string {
 }
 
 /**
- * Partition `keywords` into those present in `corpus` and those missing, by two
- * deterministic steps (no stemming, no synonyms):
- *   1. Case-insensitive word-boundary match: the keyword is regex-escaped and
+ * Is a single term present in the corpus, by two deterministic steps (no
+ * stemming, no synonyms):
+ *   1. Case-insensitive word-boundary match: the term is regex-escaped and
  *      wrapped in `(?<![a-z0-9])…(?![a-z0-9])` against the lowercased corpus, so
  *      "Java" ≠ "JavaScript" while multi-word phrases and "CI/CD" match literally.
- *   2. Punctuation-variant fallback: `normalizeSkillToken` folds the keyword and
+ *   2. Punctuation-variant fallback: `normalizeSkillToken` folds the term and
  *      each whitespace-separated corpus token to a comparison token (dropping
  *      punctuation, keeping +/#), so "Node.js" ↔ "NodeJS" match.
  */
+function termPresent(
+  term: string,
+  corpusLower: string,
+  corpusTokens: Set<string>,
+): boolean {
+  if (term.trim() === "") return false;
+  const boundary = new RegExp(
+    `(?<![a-z0-9])${escapeRegExp(term.toLowerCase())}(?![a-z0-9])`,
+  );
+  const token = normalizeSkillToken(term);
+  return (
+    boundary.test(corpusLower) || (token !== "" && corpusTokens.has(token))
+  );
+}
+
+/**
+ * Partition keyword `entries` into matched and missing **display keywords**. An
+ * entry is matched when its `keyword` or any of its `variants` passes the
+ * deterministic single-term test (see `termPresent`). Variants never leak into
+ * the returned lists — only the display keyword.
+ */
 export function matchKeywords(
-  keywords: string[],
+  entries: KeywordEntry[],
   corpus: string,
 ): KeywordCoverage {
   const corpusLower = corpus.toLowerCase();
@@ -117,19 +148,11 @@ export function matchKeywords(
 
   const matched: string[] = [];
   const missing: string[] = [];
-  for (const keyword of keywords) {
-    if (keyword.trim() === "") {
-      missing.push(keyword);
-      continue;
-    }
-    const boundary = new RegExp(
-      `(?<![a-z0-9])${escapeRegExp(keyword.toLowerCase())}(?![a-z0-9])`,
+  for (const entry of entries) {
+    const present = [entry.keyword, ...entry.variants].some((term) =>
+      termPresent(term, corpusLower, corpusTokens),
     );
-    const token = normalizeSkillToken(keyword);
-    const present =
-      boundary.test(corpusLower) ||
-      (token !== "" && corpusTokens.has(token));
-    (present ? matched : missing).push(keyword);
+    (present ? matched : missing).push(entry.keyword);
   }
   return { matched, missing };
 }

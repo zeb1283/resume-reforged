@@ -592,6 +592,7 @@ export function ResumeEditorClient({
             resumeText={text}
             keywords={coverage.keywords}
             jobDescription={coverage.jobDescription}
+            source={source}
             providerKeys={providerKeys}
             initialSelection={initialSelection}
           />
