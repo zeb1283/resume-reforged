@@ -17,6 +17,7 @@ import {
   hashText,
   matchKeywords,
   resumeTextCorpus,
+  sourceTextCorpus,
   type JobKeywords,
   type KeywordCoverage,
 } from "@/lib/schema/keywords";
@@ -64,11 +65,14 @@ function CoverageList({
   label,
   kind,
   coverage,
+  inSource,
   onClaim,
 }: {
   label: string;
   kind: "hard" | "soft";
   coverage: KeywordCoverage;
+  /** Missing keywords already in the source — rendered as dashed, no claim. */
+  inSource?: Set<string>;
   /** Present ⇒ missing chips are claim buttons; absent ⇒ plain chips. */
   onClaim?: (claiming: Claiming) => void;
 }) {
@@ -81,7 +85,15 @@ function CoverageList({
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
         {coverage.missing.map((keyword, index) =>
-          onClaim ? (
+          inSource?.has(keyword) ? (
+            <span
+              key={`missing-${index}`}
+              className="border-forge-border-orange text-forge-warn-text rounded border border-dashed px-2 py-0.5 text-[12px]"
+              title="In your source material — add it to the resume."
+            >
+              {keyword} →
+            </span>
+          ) : onClaim ? (
             <button
               key={`missing-${index}`}
               type="button"
@@ -150,6 +162,18 @@ export function KeywordCoveragePanel({
     };
   }, [keywords, resumeText]);
 
+  // Which keywords the source already covers (same matcher, source corpus). A
+  // missing-from-resume keyword that's in source needs an edit, not a claim.
+  // Recomputes after a claim's router.refresh() re-feeds the saved source.
+  const sourcePresence = useMemo(() => {
+    if (keywords === null || source === null) return null;
+    const corpus = sourceTextCorpus(source);
+    return {
+      hard: new Set(matchKeywords(keywords.hard, corpus).matched),
+      soft: new Set(matchKeywords(keywords.soft, corpus).matched),
+    };
+  }, [keywords, source]);
+
   function extract() {
     setError(null);
     startTransition(async () => {
@@ -168,8 +192,8 @@ export function KeywordCoveragePanel({
   }
 
   // A claim added something to the source: re-feed the source prop (so a newly
-  // vouched keyword stops skill-flagging) and tell the user the chip stays red
-  // until they edit the resume.
+  // vouched keyword stops skill-flagging and its chip goes dashed) and tell the
+  // user to add it to the resume.
   function onClaimed(message: string) {
     setClaiming(null);
     setNotice(message);
@@ -296,19 +320,24 @@ export function KeywordCoveragePanel({
             </p>
           ) : (
             <p className="text-forge-ghost text-[11.5px]">
-              Click a missing keyword to add it to your source material.
+              Dashed <span className="font-mono">→</span> keywords are already
+              in your source — add them to the resume. Click a{" "}
+              <span className="font-mono">+</span> keyword to claim it into your
+              source material.
             </p>
           )}
           <CoverageList
             label="Hard"
             kind="hard"
             coverage={coverage.hard}
+            inSource={sourcePresence?.hard}
             onClaim={source !== null ? beginClaim : undefined}
           />
           <CoverageList
             label="Soft"
             kind="soft"
             coverage={coverage.soft}
+            inSource={sourcePresence?.soft}
             onClaim={source !== null ? beginClaim : undefined}
           />
         </div>
@@ -393,7 +422,7 @@ function ClaimPanel({
     }
     onClaimed(
       result.added
-        ? `Added "${keyword}" to source — now add it to the resume.`
+        ? `Added "${keyword}" to source — the chip goes dashed; now add it to the resume.`
         : `"${keyword}" is already in "${target.name}".`,
     );
   }
@@ -416,7 +445,7 @@ function ClaimPanel({
     }
     onClaimed(
       result.added
-        ? `Tagged a source bullet with "${keyword}" — now add it to the resume.`
+        ? `Tagged a source bullet with "${keyword}" — the chip goes dashed; now add it to the resume.`
         : `That bullet already carries "${keyword}".`,
     );
   }

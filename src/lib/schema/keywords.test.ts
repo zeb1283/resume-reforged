@@ -4,9 +4,11 @@ import {
   hashText,
   matchKeywords,
   resumeTextCorpus,
+  sourceTextCorpus,
   type KeywordEntry,
 } from "./keywords";
 import { parseResume } from "./resume";
+import { parseSourceMaterial } from "./source";
 
 /** Terse helper: string → keyword-only entry, or [display, ...variants]. */
 function entry(keyword: string, ...variants: string[]): KeywordEntry {
@@ -114,6 +116,37 @@ describe("matchKeywords", () => {
     expect(result.matched).toEqual([]);
     expect(result.missing).toEqual(["Rust"]);
   });
+
+  it("matches a multi-word term across per-token punctuation variance", () => {
+    expect(
+      matchKeywords([entry("Node.js services")], "Built NodeJS services at scale")
+        .matched,
+    ).toEqual(["Node.js services"]);
+  });
+
+  it("matches a degree requirement end-to-end via short-form variants", () => {
+    const degree = entry("bachelor's degree in computer science", "BS", "BSc");
+    expect(
+      matchKeywords([degree], "B.S. in Computer Science, UT Austin").matched,
+    ).toEqual(["bachelor's degree in computer science"]);
+    // The multi-token step alone: a spelled-out variant vs. a dotted resume.
+    expect(
+      matchKeywords(
+        [entry("BS in Computer Science")],
+        "Education: B.S. in Computer Science",
+      ).matched,
+    ).toEqual(["BS in Computer Science"]);
+  });
+
+  it("requires a consecutive run for multi-word terms", () => {
+    // Every word is present, but not adjacent and in order.
+    expect(
+      matchKeywords(
+        [entry("Computer Science")],
+        "Science fair judge; built a computer lab",
+      ).missing,
+    ).toEqual(["Computer Science"]);
+  });
 });
 
 describe("resumeTextCorpus", () => {
@@ -133,5 +166,39 @@ describe("resumeTextCorpus", () => {
     const corpus = resumeTextCorpus(resume);
     expect(corpus).not.toContain("platform-engineer"); // meta.group slug
     expect(corpus).not.toContain("github.com/averychen"); // link url
+  });
+});
+
+const sourceText = readFileSync(
+  new URL("./fixtures/source.sample.yaml", import.meta.url),
+  "utf8",
+);
+const sourceParsed = parseSourceMaterial(sourceText);
+if (!sourceParsed.ok)
+  throw new Error("source.sample.yaml must parse for these tests");
+
+describe("sourceTextCorpus", () => {
+  const corpus = sourceTextCorpus(sourceParsed.data);
+
+  it("includes bullet skills tags (source vouching), bullet text, and skill keywords", () => {
+    // "FinOps" exists only as a bullet tag in the fixture.
+    expect(corpus).toContain("FinOps");
+    expect(corpus).toContain("Led migration of 40+ services to Kubernetes");
+    expect(corpus).toContain("OpenTelemetry");
+    expect(corpus).toContain("GCP");
+  });
+
+  it("excludes bullet ids and urls", () => {
+    expect(corpus).not.toContain("nw-k8s-migration");
+    expect(corpus).not.toContain("pj-kubelint");
+    expect(corpus).not.toContain("http");
+    expect(corpus).not.toContain("github.com/averychen");
+  });
+
+  it("a tag-only keyword is in source but not in the resume corpus", () => {
+    expect(matchKeywords([entry("FinOps")], corpus).matched).toEqual(["FinOps"]);
+    expect(
+      matchKeywords([entry("FinOps")], resumeTextCorpus(resume)).missing,
+    ).toEqual(["FinOps"]);
   });
 });

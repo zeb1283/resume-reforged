@@ -197,7 +197,9 @@ recomputed against the live editor text — the counts move as you type, so you 
 and watch them turn green without re-extracting. Matching stays deterministic but isn't
 strict-literal: at extraction the LLM also records **match variants** for each keyword —
 alternate forms of the same thing (mentorship ↔ mentored, GCP ↔ Google Cloud Platform) — so a
-"Mentored two engineers" bullet counts toward the `mentorship` keyword. Editing the job
+"Mentored two engineers" bullet counts toward the `mentorship` keyword. Degree requirements
+work the same way: "bachelor's degree in computer science" is extracted with short forms like
+BS / BSc, so a resume that says "B.S. in Computer Science" covers it. Editing the job
 description trips a "re-extract to refresh" banner. Coverage is purely informational: it never
 blocks tailoring, saving, or finalizing.
 
@@ -206,9 +208,11 @@ material, **click the missing chip** to claim it without leaving the editor: qui
 source skills group, tag an existing source bullet with it, or **describe it** and let the
 intake pipeline draft bullets (reviewed and ticked before they land, existing containers only
 — the same rules as "Add accomplishment"). The claim is saved to your source as a new
-revision. The chip stays red until you actually add the keyword to the *resume* — coverage
-reflects the resume, and claiming only makes the keyword available (and source-vouched) to
-draw from.
+revision. The chip then turns **dashed with a →**: it's in your source but still missing from the
+*resume* — coverage reflects the resume, and claiming only makes the keyword available (and
+source-vouched) to draw from. Keywords that were already somewhere in your source (bullet
+text, tags, skills, education) show dashed from the start; for those the fix is simply
+adding them to the resume, and there's nothing to claim.
 
 When the resume is ready, hit **Finalize to PDF** on the application page: the current
 content is locked to a revision and rendered into the application's `final/` folder as

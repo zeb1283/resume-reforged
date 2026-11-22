@@ -96,6 +96,8 @@ describe("keyword prompt and wire schema", () => {
     expect(KEYWORD_SYSTEM_PROMPT).toContain("hard:");
     expect(KEYWORD_SYSTEM_PROMPT).toContain("soft:");
     expect(KEYWORD_SYSTEM_PROMPT).toContain("Never invent");
+    // M26: degree/credential short forms as variants.
+    expect(KEYWORD_SYSTEM_PROMPT).toContain("Bachelor of Science");
   });
 
   it("system prompt pins the variant rules (same thing; never infer)", () => {

@@ -27,6 +27,7 @@ Hard rules for the keyword field:
 
 Rules for the variants field (0–4 per keyword; [] when none apply):
 - Variants are alternate forms of the SAME thing a resume would plausibly use: morphological forms (mentorship → mentored, mentoring), acronym ↔ spelled-out (GCP ↔ Google Cloud Platform, Google Cloud), or common renamings.
+- Degree and credential requirements: when the job description names a degree ("bachelor's degree in computer science"), emit the short forms a resume would actually print as variants — e.g. "BS", "BSc", "Bachelor of Science" (and "MS"/"MSc"/"Master of Science" for master's). Keep the keyword itself verbatim from the job description.
 - Never emit a related-but-different technology (Java ↛ JVM; Kubernetes ↛ EKS — EKS is a product running Kubernetes, and claiming one from the other is exactly the inference to avoid). Never emit a broader or looser synonym (communication ↛ teamwork). When unsure, emit no variant.
 - Do not emit punctuation-only variants (Node.js / NodeJS) — those are already matched automatically; keep the list short.`;
 
