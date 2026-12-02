@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { normalizeSkillToken } from "@/lib/llm/provenance";
+import { normalizeSkillToken } from "./skill-token";
 import type { Resume } from "./resume";
 import type { SourceBullet, SourceMaterial } from "./source";
 
@@ -7,7 +7,7 @@ import type { SourceBullet, SourceMaterial } from "./source";
 // (morphological forms, acronym ↔ spelled-out) the LLM emits once at extraction.
 // The matcher checks the display `keyword` or any variant, staying deterministic
 // (no synonym logic lives in the matcher — variants come from extraction only).
-export const keywordEntrySchema = z.strictObject({
+const keywordEntrySchema = z.strictObject({
   keyword: z.string(), // display form, verbatim from the JD
   variants: z.array(z.string()), // alternate forms of the same thing ([] is fine)
 });
@@ -39,6 +39,19 @@ export function hashText(text: string): string {
     hash = Math.imul(hash, 0x01000193);
   }
   return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
+/**
+ * The freshness gate for anything that steers an LLM: keywords extracted from a
+ * different job description are dropped. Returns undefined when absent or stale.
+ */
+export function freshKeywords(
+  keywords: JobKeywords | null,
+  jobDescription: string,
+): JobKeywords | undefined {
+  return keywords !== null && keywords.jobHash === hashText(jobDescription)
+    ? keywords
+    : undefined;
 }
 
 /**

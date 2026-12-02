@@ -27,7 +27,31 @@ even somewhat familiar with. Sections include:
 - Extracurriculars/Hobbies
 
 Every bullet carries a stable id so tailored resumes can always be traced back to their
-source.
+source. Bullets can also carry two optional fields:
+
+- `priority`: how impressive the bullet is — `1` flagship, `2` solid (the default when
+  unset), `3` filler. When tailoring or trimming with AI, bullets within the same position,
+  project, or extra are ranked by priority, and the ranking guides which ones the model picks.
+  If the job's keywords have been extracted (Coverage tab), a lower-priority bullet can
+  overtake a higher one by matching at least two more keywords per priority step.
+- `topic`: a lowercase slug naming the accomplishment, shared by bullets that describe the
+  same one. AI tailoring and trimming are told to keep at most one bullet per topic within a
+  position, project, or extra, and the resume editor warns when two are present (nothing is
+  removed for you). Different entries may share a topic, but the model is told to prefer bullets
+  that match other parts of the job description. The source editor warns about a topic only one bullet uses, since that's usually a
+  typo.
+
+```yaml
+bullets:
+  - id: k8s-migration-lead
+    text: Led migration of 40+ services to Kubernetes
+    skills: [Kubernetes]
+    priority: 1
+    topic: k8s-migration
+  - id: k8s-migration-deploys
+    text: Cut median deploy time from 45 to 6 minutes by moving services to Kubernetes
+    topic: k8s-migration
+```
 
 ### Role Groups & Applications
 
@@ -70,6 +94,11 @@ pnpm install
 pnpm dev
 ```
 
+The server binds to loopback (`127.0.0.1`) only and refuses requests whose `Host` isn't a
+loopback name, or cross-site writes from other pages; to expose it on your network anyway,
+run `pnpm dev -H 0.0.0.0` (at your own risk — there's no authentication; note the request
+guard still rejects non-loopback `Host` names).
+
 Open <http://localhost:3000>. On first run the app creates its data directory, then visit
 **/settings** to add your API key for any of the three supported providers (Anthropic,
 OpenAI, Google) and optionally pick a default model — it's preselected when tailoring, and
@@ -98,8 +127,8 @@ next to the YAML one — same document, two views. The form is generated from th
 schemas that validate the YAML: collapsible sections in document order, entry cards for
 work/education/projects/skills/extras (click a card to expand its fields), and add /
 remove / reorder (↑↓) buttons on every list. Bullets get compact rows: the text, its
-stable id (source) or `sourceId` (resume) shown as a read-only badge, skill tags, and —
-on resumes — a live ⚠ flag on any bullet that doesn't trace to your source material.
+stable id (source) or `sourceId` (resume) shown as a read-only badge, skill tags, priority
+and topic (source), and — on resumes — a live ⚠ flag on any bullet that doesn't trace to your source material.
 New source bullets get an id minted automatically from their text. Edits write straight
 through to the underlying YAML (comments and key order in hand-edited files survive), so
 you can flip between tabs freely — the Form tab just disables itself while the YAML has
@@ -112,8 +141,10 @@ work position, project, or extra already in your source — write a plain-text d
 what you did, and pick a provider/model. The LLM drafts resume-style bullets **strictly from
 your description** (the same anti-embellishment rule as tailoring, in the other direction:
 no invented metrics, tech, or outcomes — if you didn't write it, it won't appear). You then
-review the drafts — edit the wording, adjust the skill tags, untick any you don't want —
-and **Accept** appends them to the chosen container with fresh stable bullet ids, saved as
+review the drafts — edit the wording, adjust the skill tags, untick any you don't want. Each
+draft also comes with a suggested `priority` and, when it describes an accomplishment your
+source already has a `topic` for, that topic; change either before accepting (intake never
+makes up new topics). Then **Accept** appends the bullets to the chosen container with fresh stable bullet ids, saved as
 a normal source revision (comments and ordering in your hand-edited YAML survive). Intake
 works on the *saved* source, so the button expects a clean editor; accepting is blocked
 while you have unsaved changes.
@@ -125,8 +156,9 @@ the application page). It then either starts a new role group or branches from a
 group, and asks for a starting point: **Tailor with AI** starts empty so the application
 page offers **Generate resume** (the group's base resume still guides generation), while
 **Edit manually** starts from a copy of the group's base resume when it has one. The choice
-defaults to AI when a job description is pasted and to manual when it's empty. Each group page shows its applications and base resume; each application page shows the
-stored job description and the current tailored resume. A **By group / By status** toggle at
+defaults to AI when a job description is pasted and to manual when it's empty. Each group
+page shows its applications and base resume; each application page shows the stored job
+description and the current tailored resume. A **By group / By status** toggle at
 the top of the dashboard switches between the group listing and a pipeline board that
 buckets every application across all groups by its status.
 
@@ -176,12 +208,15 @@ lines (and a count in the status bar), and the same check re-runs on the applica
 after every save — so hand-edited bullets and skills stay traceable too. Dates are checked
 too: applicant tracking systems parse dates to compute your years of experience, so an entry
 whose date format differs from the rest of its section (say `Jan 2023` among `2023-01`s) gets
-a warning — pick one format per section (`2023-01` or `Jan 2023`) and stick to it.
+a warning — pick one format per section (`2023-01` or `Jan 2023`) and stick to it. The
+editor also warns on layout limits: more than 4 bullets in one position, a bullet long enough
+to wrap to three lines (over 210 characters), or a project description that won't fit on one
+line (over 110 characters). Tailoring and AI trim follow the same limits.
 
 **Trim to fit.** When the preview runs over one page, the warning offers two ways back to a
 single page. **Auto-fit spacing** is the cheap, no-AI first resort: it tightens the layout a
-notch at a time (a single `meta.style.density` knob the renderer applies to text size and
-margins) until the resume fits — no content is touched. **Trim with AI** runs an LLM pass
+notch at a time (a single `meta.style.density` knob the renderer applies to every font size
+and margins) until the resume fits — no content is touched. **Trim with AI** runs an LLM pass
 that shortens and drops the least important bullets to reach one page; it never invents
 anything, keeps every kept bullet traceable to your source material, and re-runs the
 provenance check. Each is saved as a new revision, so nothing is lost.
@@ -216,16 +251,17 @@ adding them to the resume, and there's nothing to claim.
 
 When the resume is ready, hit **Finalize to PDF** on the application page: the current
 content is locked to a revision and rendered into the application's `final/` folder as
-`<revision>-<date>.pdf`, listed on the page for opening/downloading, and the application is
-marked **finalized**. A resume that overflows one page still finalizes, but with a clear
+`<revision>-<date>.pdf`, listed on the page for opening/downloading, and a **draft**
+application is marked **finalized** (a later status like applied or interviewing is left
+alone). A resume that overflows one page still finalizes, but with a clear
 warning so you can trim and finalize again (each finalize is tied to its revision). Next to
 it, **Update group base from this resume** promotes the application's resume to be the
 group's base — the starting point for the group's next application — with the previous base
 kept in the base's revision history.
 
 **Tracking applications.** Every application carries a status through the pipeline
-`draft → finalized → applied → interviewing → offer → rejected`. Finalizing sets it to
-**finalized** automatically; you advance the rest yourself from the status dropdown — either
+`draft → finalized → applied → interviewing → offer → rejected`. Finalizing a draft sets it
+to **finalized** automatically; you advance the rest yourself from the status dropdown — either
 in the header of the application page or inline on the dashboard's **By status** board, which
 re-buckets the application as soon as you change it. Status is saved immediately and shown as
 a colored badge wherever applications are listed.
@@ -258,6 +294,7 @@ All of your data lives in `~/.resume-reforged/` by default (override with the
       base.yaml                 # the group's base resume
       acme-corp-sre/            # application slug
         job.md                  # pasted job description
+        keywords.json           # extracted JD keywords (Coverage tab)
         resume.yaml             # tailored resume (current working copy)
         final/                  # finalized PDFs: <revision>-<date>.pdf
 ```

@@ -48,16 +48,16 @@ export const resumeExtraSchema = z.strictObject({
 // it. Omitted (or 1) is a no-op — the template renders exactly as it would
 // without any style block, which is what keeps the page-count fixtures honest.
 export const MIN_DENSITY = 0.8;
-export const MAX_DENSITY = 1.2;
+const MAX_DENSITY = 1.2;
 
 // Per-resume styling. v2 introduces one knob; the block is open to more later.
-export const resumeStyleSchema = z.strictObject({
+const resumeStyleSchema = z.strictObject({
   density: z.number().min(MIN_DENSITY).max(MAX_DENSITY).optional(),
 });
 
 // Group/role/job linkage. Slugs are wired up in M3a; all fields optional
 // so hand-written and base resumes stay valid.
-export const resumeMetaSchema = z.strictObject({
+const resumeMetaSchema = z.strictObject({
   group: z.string().min(1).optional(),
   role: z.string().min(1).optional(),
   job: z.string().min(1).optional(),
@@ -78,7 +78,6 @@ export const resumeSchema = z.strictObject({
 });
 
 export type ResumeBullet = z.infer<typeof resumeBulletSchema>;
-export type ResumeStyle = z.infer<typeof resumeStyleSchema>;
 export type ResumeMeta = z.infer<typeof resumeMetaSchema>;
 export type Resume = z.infer<typeof resumeSchema>;
 

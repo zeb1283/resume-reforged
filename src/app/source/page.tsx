@@ -1,6 +1,6 @@
 import { pickDefaultSelection, providerKeyFlags } from "@/lib/llm/models";
 import { parseSourceMaterial } from "@/lib/schema/source";
-import { listIntakeContainers } from "@/lib/schema/source-intake";
+import { listIntakeContainers, listSourceTopics } from "@/lib/schema/source-intake";
 import { getStorage, SOURCE_DOCUMENT_REF } from "@/lib/storage";
 import { SourceEditorClient } from "./source-editor-client";
 
@@ -18,6 +18,9 @@ export default async function SourcePage() {
   // the intake button disabled with a hint.
   const parsed = parseSourceMaterial(text);
   const containers = parsed.ok ? listIntakeContainers(parsed.data) : null;
+  const topics = parsed.ok
+    ? listSourceTopics(parsed.data).map(({ topic }) => topic)
+    : [];
   const providerKeys = providerKeyFlags(settings);
 
   return (
@@ -26,6 +29,7 @@ export default async function SourcePage() {
         initialText={text}
         revisions={revisions}
         containers={containers}
+        topics={topics}
         providerKeys={providerKeys}
         initialSelection={pickDefaultSelection(settings, providerKeys)}
       />

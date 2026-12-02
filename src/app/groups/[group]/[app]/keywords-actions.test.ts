@@ -1,21 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { hashText } from "@/lib/schema/keywords";
 
-// Wire-test the extraction action against mocked storage, registry, and the
-// LLM extractor: validate the model, read job.md, extract, and persist
-// keywords.json stamped with the *current* job hash.
+// Wire-test the extraction action against mocked storage and the LLM
+// extractor (the real registry resolves the model — no network call):
+// validate the model, read job.md, extract, and persist keywords.json stamped
+// with the *current* job hash.
 const {
   getJobDescription,
   getSettings,
   saveJobKeywords,
-  getLanguageModel,
   extractJobKeywords,
   revalidatePath,
 } = vi.hoisted(() => ({
   getJobDescription: vi.fn(),
   getSettings: vi.fn(),
   saveJobKeywords: vi.fn(),
-  getLanguageModel: vi.fn(),
   extractJobKeywords: vi.fn(),
   revalidatePath: vi.fn(),
 }));
@@ -28,7 +27,6 @@ vi.mock("@/lib/storage", () => ({
     saveJobKeywords,
   })),
 }));
-vi.mock("@/lib/llm/registry", () => ({ getLanguageModel }));
 vi.mock("@/lib/llm/keywords", () => ({ extractJobKeywords }));
 
 const { extractJobKeywordsAction } = await import("./keywords-actions");
@@ -37,7 +35,6 @@ beforeEach(() => {
   getJobDescription.mockReset().mockResolvedValue("We need a platform engineer.");
   getSettings.mockReset().mockResolvedValue({ apiKeys: { anthropic: "sk-ant-1" } });
   saveJobKeywords.mockReset().mockResolvedValue(undefined);
-  getLanguageModel.mockReset().mockReturnValue({});
   extractJobKeywords
     .mockReset()
     .mockResolvedValue({ hard: ["Kubernetes"], soft: ["Collaboration"] });
@@ -92,7 +89,10 @@ describe("extractJobKeywordsAction", () => {
       "anthropic",
       "not-a-real-model",
     );
-    expect(result).toEqual({ ok: false, error: "Unknown model." });
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/^Unknown model "/),
+    });
     expect(getJobDescription).not.toHaveBeenCalled();
     expect(saveJobKeywords).not.toHaveBeenCalled();
   });

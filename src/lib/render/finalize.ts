@@ -1,3 +1,4 @@
+import { DEFAULT_APPLICATION_STATUS } from "@/lib/schema/application";
 import { parseResume } from "@/lib/schema/resume";
 import { resumeDocumentRef, type Storage } from "@/lib/storage";
 import { renderResume } from "./resume";
@@ -66,7 +67,12 @@ export async function finalizeResume(
   const rendered = renderResume(parsed.data);
   const fileName = `${revisionId.slice(0, 8)}-${localDateStamp(new Date())}.pdf`;
   await storage.saveFinalPdf(groupSlug, appSlug, fileName, rendered.pdf);
-  await storage.setApplicationStatus(groupSlug, appSlug, "finalized");
+  // Only advance from draft: re-finalizing must not pull an applied /
+  // interviewing / offer / rejected application back to "finalized".
+  const application = await storage.getApplication(groupSlug, appSlug);
+  if (application?.status === DEFAULT_APPLICATION_STATUS) {
+    await storage.setApplicationStatus(groupSlug, appSlug, "finalized");
+  }
 
   return {
     ok: true,

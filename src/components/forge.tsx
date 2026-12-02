@@ -2,7 +2,7 @@ import type { ApplicationStatus } from "@/lib/schema/application";
 import { cn } from "@/lib/utils";
 
 /** Border + text + background classes per application status (pipeline tones). */
-export const STATUS_TONE: Record<ApplicationStatus, string> = {
+const STATUS_TONE: Record<ApplicationStatus, string> = {
   draft: "text-forge-faint border-forge-border-strong bg-forge-inset",
   finalized: "text-forge-orange-badge border-forge-border-orange bg-forge-orange-tint",
   applied: "text-forge-blue border-forge-border-blue bg-forge-blue-tint",

@@ -55,6 +55,18 @@ describe("acceptIntakeBullets", () => {
     expect(reparsed.data.work[0].positions[0].bullets).toHaveLength(4);
   });
 
+  it("saves the chosen priority and drops a topic the saved source lacks", async () => {
+    const result = await acceptIntakeBullets(target, [
+      { text: "Did a thing", skills: [], priority: 1, topic: "gone" },
+    ]);
+    if (!result.ok) throw new Error(result.error);
+    const saved = parseSourceMaterial(saveSourceYaml.mock.calls[0][0]);
+    if (!saved.ok) throw new Error("saved source must parse");
+    const bullet = saved.data.work[0].positions[0].bullets[3];
+    expect(bullet.priority).toBe(1);
+    expect(bullet.topic).toBeUndefined();
+  });
+
   it("rejects an invalid payload without touching storage", async () => {
     const result = await acceptIntakeBullets(target, []);
     expect(result).toEqual({ ok: false, error: "Invalid intake payload." });

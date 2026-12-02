@@ -17,7 +17,7 @@ import { renderResume } from "./resume";
  * too small to read comfortably; a resume that still overflows here needs the
  * LLM trim pass (which removes content) rather than more compression.
  */
-export const AUTOFIT_FLOOR = 0.85;
+const AUTOFIT_FLOOR = 0.85;
 const STEP = 0.025;
 
 export type AutoFitResult =

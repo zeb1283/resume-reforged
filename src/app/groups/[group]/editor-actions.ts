@@ -1,16 +1,16 @@
 "use server";
 
-import { isKnownModel } from "@/lib/llm/models";
 import { trimResumeToFit } from "@/lib/llm/pipeline";
 import type {
   ProvenanceFlag,
   SkillProvenanceFlag,
 } from "@/lib/llm/provenance";
-import { getLanguageModel } from "@/lib/llm/registry";
+import { resolveLanguageModel } from "@/lib/llm/registry";
 import { autoFitToOnePage } from "@/lib/render/autofit";
 import { renderResume } from "@/lib/render/resume";
+import { freshKeywords } from "@/lib/schema/keywords";
 import { parseResume } from "@/lib/schema/resume";
-import { providerIdSchema, type ProviderId } from "@/lib/schema/settings";
+import type { ProviderId } from "@/lib/schema/settings";
 import { parseSourceMaterial } from "@/lib/schema/source";
 import type { DocumentTarget, RestoreDocumentResult } from "@/lib/storage";
 import {
@@ -27,12 +27,6 @@ export async function saveResumeDocument(
 ): Promise<SaveYamlResult> {
   const storage = await getStorage();
   return saveDocument(storage, target, text);
-}
-
-export async function getRevisionSnapshot(id: string): Promise<string | null> {
-  const storage = await getStorage();
-  const revision = await storage.getRevision(id);
-  return revision?.yamlSnapshot ?? null;
 }
 
 export async function restoreResumeDocument(
@@ -89,12 +83,10 @@ export async function trimResumeWithAi(
   provider: ProviderId,
   model: string,
 ): Promise<TrimWithAiResult> {
-  const providerParse = providerIdSchema.safeParse(provider);
-  if (!providerParse.success || !isKnownModel(provider, model)) {
-    return { ok: false, error: "Unknown model." };
-  }
-
   const storage = await getStorage();
+  const resolved = await resolveLanguageModel(storage, provider, model);
+  if (!resolved.ok) return { ok: false, error: resolved.error };
+
   const text = await getDocument(storage, target);
   if (text === null) return { ok: false, error: "There's no resume yet." };
   const parsed = parseResume(text);
@@ -110,15 +102,12 @@ export async function trimResumeWithAi(
     return { ok: false, error: "This resume already fits on one page." };
   }
 
-  const [sourceText, settings] = await Promise.all([
-    storage.getSourceYaml(),
-    storage.getSettings(),
-  ]);
+  const sourceText = await storage.getSourceYaml();
   const source = parseSourceMaterial(sourceText);
   if (!source.ok) {
     return {
       ok: false,
-      error: "Your source material is invalid — fix it in the source editor.",
+      error: "Your source material is invalid — fix it in the source editor first.",
     };
   }
   // Only application resumes have a job description to prioritize against.
@@ -126,25 +115,22 @@ export async function trimResumeWithAi(
     target.kind === "resume"
       ? await storage.getJobDescription(target.group, target.app)
       : undefined;
-
-  let languageModel;
-  try {
-    languageModel = getLanguageModel({
-      provider,
-      model,
-      apiKey: settings.apiKeys[provider] ?? "",
-    });
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
-  }
+  const keywords =
+    target.kind === "resume" && jobDescription !== undefined
+      ? freshKeywords(
+          await storage.getJobKeywords(target.group, target.app),
+          jobDescription,
+        )
+      : undefined;
 
   let result;
   try {
     result = await trimResumeToFit({
-      model: languageModel,
+      model: resolved.model,
       resume: parsed.data,
       source: source.data,
       jobDescription,
+      keywords,
       pageCount,
     });
   } catch (error) {

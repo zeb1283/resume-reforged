@@ -41,7 +41,3 @@ export const educationSchema = z.strictObject({
   activities: z.array(z.string().min(1)).default([]),
 });
 
-export type Link = z.infer<typeof linkSchema>;
-export type Basics = z.infer<typeof basicsSchema>;
-export type SkillGroup = z.infer<typeof skillGroupSchema>;
-export type Education = z.infer<typeof educationSchema>;

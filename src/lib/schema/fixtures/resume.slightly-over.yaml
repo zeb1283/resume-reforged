@@ -90,11 +90,6 @@ projects:
     bullets:
       - text: Continuously diffs live cloud state against Terraform state and posts drift reports to Slack
         sourceId: pj-tfdrift
-  - name: homelab-k8s
-    description: Three-node bare-metal Kubernetes cluster
-    bullets:
-      - text: Bare-metal cluster running a full observability stack, used as a testbed for migrations
-        sourceId: pj-homelab
 
 education:
   - school: University of Texas at Austin

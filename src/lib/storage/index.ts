@@ -12,6 +12,7 @@ export {
 export type {
   DocumentTarget,
   PromoteToBaseResult,
+  RestorableTarget,
   RestoreDocumentResult,
 } from "./documents";
 export {

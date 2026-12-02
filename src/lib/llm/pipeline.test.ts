@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
 import { describe, expect, it } from "vitest";
+import { stringify } from "yaml";
+import type { JobKeywords } from "@/lib/schema/keywords";
 import { parseResume, type Resume } from "@/lib/schema/resume";
-import { parseSourceMaterial } from "@/lib/schema/source";
+import { parseSourceMaterial, sourceBullets } from "@/lib/schema/source";
 import {
   buildTailoringPrompt,
   buildTrimPrompt,
@@ -25,6 +27,27 @@ function loadFixture(name: string): string {
 const sourceResult = parseSourceMaterial(loadFixture("source.sample.yaml"));
 if (!sourceResult.ok) throw new Error("fixture source must parse");
 const source = sourceResult.data;
+
+/** The sample source with explicit priorities set on some bullets. */
+function withPriorities(priorities: Record<string, 1 | 2 | 3>) {
+  const marked = structuredClone(source);
+  for (const { bullet } of sourceBullets(marked)) {
+    if (bullet.id in priorities) bullet.priority = priorities[bullet.id];
+  }
+  return marked;
+}
+
+const rankingKeywords: JobKeywords = {
+  jobHash: "deadbeef",
+  extractedAt: "2026-07-06T00:00:00.000Z",
+  provider: "anthropic",
+  model: "claude-opus-5-5",
+  hard: [
+    { keyword: "AWS", variants: [] },
+    { keyword: "FinOps", variants: [] },
+  ],
+  soft: [],
+};
 
 // A well-behaved model response: schema-valid, every bullet sourced. The
 // generation schema requires every array (see the optional-parameter cap in
@@ -271,10 +294,73 @@ describe("tailorResume", () => {
     // appear in the section (the keyword lines carry no variant tokens). The
     // source YAML itself mentions "k8s", so assert the lines, not the prompt.
     expect(withKeywords).toContain("Hard keywords: Kubernetes\n");
-    expect(withKeywords).toMatch(/Soft keywords: mentorship\s*$/);
+    expect(withKeywords).toMatch(/^Soft keywords: mentorship$/m);
 
     const withoutKeywords = buildTailoringPrompt({ source, jobDescription: "JD" });
     expect(withoutKeywords).not.toContain("## Target keywords");
+  });
+
+  it("ranks bullets with their matches when keywords are given", () => {
+    const prompt = buildTailoringPrompt({
+      source: withPriorities({ "nw-k8s-migration": 1 }),
+      jobDescription: "JD",
+      keywords: rankingKeywords,
+    });
+    // After the keywords; nw-cost-cuts (p2, two matches) beats the p1 bullet.
+    const ranking = prompt.slice(prompt.indexOf("## Bullet ranking"));
+    expect(prompt.indexOf("## Target keywords")).toBeLessThan(
+      prompt.indexOf("## Bullet ranking"),
+    );
+    expect(ranking).toContain(
+      [
+        "Northwind Cloud — Senior Platform Engineer:",
+        "1. nw-cost-cuts (priority 2; matches: AWS, FinOps)",
+        "2. nw-k8s-migration (priority 1)",
+        "3. nw-idp-backstage (priority 2)",
+      ].join("\n"),
+    );
+    // Single-bullet entries have nothing to order.
+    expect(ranking).not.toContain("pj-kubelint");
+  });
+
+  it("ranks by priority alone, without matches, when there are no keywords", () => {
+    const prompt = buildTailoringPrompt({
+      source: withPriorities({ "nw-cost-cuts": 1, "nw-k8s-migration": 3 }),
+      jobDescription: "JD",
+    });
+    const ranking = prompt.slice(prompt.indexOf("## Bullet ranking"));
+    expect(ranking).toContain(
+      [
+        "1. nw-cost-cuts (priority 1)",
+        "2. nw-idp-backstage (priority 2)",
+        "3. nw-k8s-migration (priority 3)",
+      ].join("\n"),
+    );
+    expect(ranking).not.toContain("matches:");
+  });
+
+  it("annotates the ranking with topics, only on bullets that have one", () => {
+    const marked = withPriorities({ "nw-k8s-migration": 1 });
+    for (const { bullet } of sourceBullets(marked)) {
+      if (bullet.id === "nw-cost-cuts") bullet.topic = "cloud-costs";
+    }
+    const prompt = buildTailoringPrompt({
+      source: marked,
+      jobDescription: "JD",
+      keywords: rankingKeywords,
+    });
+    expect(prompt).toContain(
+      [
+        "1. nw-cost-cuts (priority 2; topic: cloud-costs; matches: AWS, FinOps)",
+        "2. nw-k8s-migration (priority 1)",
+      ].join("\n"),
+    );
+  });
+
+  it("leaves the prompt byte-identical for an unmarked source without keywords", () => {
+    expect(buildTailoringPrompt({ source, jobDescription: "JD" })).toBe(
+      `## Job description\n\nJD\n\n## Source material (YAML)\n\n${stringify(source)}`,
+    );
   });
 
   it("rejects an empty job description before calling the model", async () => {
@@ -428,8 +514,10 @@ describe("tailorResume", () => {
     // M11: the summary is prompt-guarded — only from source material.
     expect(TAILORING_SYSTEM_PROMPT).toContain("\`summary\`");
     // M13: concrete bullet-length numbers, calibrated to template.typ at
-    // density 1 (~115 chars per rendered line).
-    expect(TAILORING_SYSTEM_PROMPT).toContain("115 characters per bullet line");
+    // density 1 (~110 chars per rendered line; re-measured in M28).
+    expect(TAILORING_SYSTEM_PROMPT).toContain("110 characters per bullet line");
+    expect(TAILORING_SYSTEM_PROMPT).toContain("under 105 characters");
+    expect(TAILORING_SYSTEM_PROMPT).toContain("never exceed 210 characters");
     expect(TAILORING_SYSTEM_PROMPT).toContain("15-25 words");
     expect(TAILORING_SYSTEM_PROMPT).toContain("orphan");
     expect(TAILORING_SYSTEM_PROMPT).toContain("action verb");
@@ -437,6 +525,16 @@ describe("tailorResume", () => {
     expect(TAILORING_SYSTEM_PROMPT).toContain("2-4 skill groups");
     expect(TAILORING_SYSTEM_PROMPT).toContain("8-15 keywords");
     expect(TAILORING_SYSTEM_PROMPT).toContain("Amazon Web Services (AWS)");
+    // Layout limits (lockstep with lib/schema/layout.ts).
+    expect(TAILORING_SYSTEM_PROMPT).toContain(
+      "Never include more than 4 bullets in a single position",
+    );
+    expect(TAILORING_SYSTEM_PROMPT).toContain(
+      "description\` to one line: under 110 characters",
+    );
+    // M27: skill group names are reused verbatim from the source.
+    expect(TAILORING_SYSTEM_PROMPT).toContain("group names verbatim");
+    expect(TAILORING_SYSTEM_PROMPT).toContain('"Backend and Leadership"');
     // M21: bullet/summary acronym guidance mirrors the JD's terminology.
     expect(TAILORING_SYSTEM_PROMPT).toContain(
       "Match the job description's terminology",
@@ -447,6 +545,19 @@ describe("tailorResume", () => {
     );
     expect(TAILORING_SYSTEM_PROMPT).toContain(
       "never skills tagged on other bullets",
+    );
+    // M34: how to use the ranking, and what it must not decide.
+    expect(TAILORING_SYSTEM_PROMPT).toContain('"Bullet ranking"');
+    expect(TAILORING_SYSTEM_PROMPT).toContain("never decides which entries");
+    // M35: one bullet per topic within an entry; across entries, prefer breadth.
+    expect(TAILORING_SYSTEM_PROMPT).toContain(
+      "at most one bullet per topic within an entry",
+    );
+    expect(TAILORING_SYSTEM_PROMPT).toContain(
+      "of the same or lower priority, that matches different parts of the job description",
+    );
+    expect(TAILORING_SYSTEM_PROMPT).toContain(
+      "or the \`topic\` guidance below favors another",
     );
   });
 });
@@ -597,10 +708,25 @@ describe("trimResumeToFit", () => {
     expect(TRIM_SYSTEM_PROMPT).toContain("Only remove or tighten");
     expect(TRIM_SYSTEM_PROMPT).toContain("sourceId");
     // M13: line math so the model trims where it reclaims whole lines.
-    expect(TRIM_SYSTEM_PROMPT).toContain("115 characters per bullet line");
-    expect(TRIM_SYSTEM_PROMPT).toContain("under 110 characters");
+    expect(TRIM_SYSTEM_PROMPT).toContain("110 characters per bullet line");
+    expect(TRIM_SYSTEM_PROMPT).toContain("under 105 characters");
     // M19: skills may be trimmed too.
     expect(TRIM_SYSTEM_PROMPT).toContain("Skills may be trimmed");
+    expect(TRIM_SYSTEM_PROMPT).toContain("never rename");
+    expect(TRIM_SYSTEM_PROMPT).toContain(
+      "never keep more than 4 bullets in a single position",
+    );
+    expect(TRIM_SYSTEM_PROMPT).toContain(
+      "description\` to one line: under 110 characters",
+    );
+    // M35: trimming respects topics too.
+    expect(TRIM_SYSTEM_PROMPT).toContain(
+      "Never keep two bullets that share a source \`topic\` within one entry",
+    );
+    // M34: the ranking decides which bullets go first.
+    expect(TRIM_SYSTEM_PROMPT).toContain(
+      "lowest-ranked bullets first when a Bullet ranking section is present; otherwise weaker bullets first (duty-listing before metric-bearing)",
+    );
     const prompt = buildTrimPrompt({
       resume: longResume,
       source,
@@ -611,6 +737,34 @@ describe("trimResumeToFit", () => {
     expect(prompt).toContain("exactly one printed page");
     expect(prompt).toContain("UNIQUE-TRIM-JD");
     expect(prompt).toContain("nw-k8s-migration"); // current resume travels along
+  });
+
+  it("ranks only the bullets present in the current resume", () => {
+    const resume = structuredClone(longResume);
+    const { bullets } = resume.work[0].positions[0];
+    bullets[1] = { text: "Untraceable", sourceId: "not-a-real-id" };
+    const prompt = buildTrimPrompt({
+      resume,
+      source: withPriorities({ "nw-k8s-migration": 1 }),
+      keywords: rankingKeywords,
+      pageCount: 2,
+    });
+    expect(prompt.slice(prompt.indexOf("## Bullet ranking"))).toBe(
+      [
+        "## Bullet ranking",
+        "",
+        "Best first within each entry:",
+        "",
+        "Northwind Cloud — Senior Platform Engineer:",
+        "1. nw-cost-cuts (priority 2; matches: AWS, FinOps)",
+        "2. nw-k8s-migration (priority 1)",
+      ].join("\n"),
+    );
+  });
+
+  it("omits the ranking for an unmarked source without keywords", () => {
+    const prompt = buildTrimPrompt({ resume: longResume, source, pageCount: 2 });
+    expect(prompt).not.toContain("## Bullet ranking");
   });
 
   it("omits the job-description section when none is given", () => {

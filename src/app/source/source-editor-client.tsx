@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import type { Document } from "yaml";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { YamlEditor } from "@/components/editor/yaml-editor";
@@ -11,26 +12,34 @@ import {
   RevisionHistory,
   type SnapshotView,
 } from "@/components/editor/revision-history";
-import { formatPath } from "@/components/editor/diagnostics";
+import { formatPath, sourceLintDiagnostics } from "@/components/editor/diagnostics";
 import {
   useSaveShortcut,
   useUnsavedChangesGuard,
 } from "@/components/editor/use-editor-guards";
 import type { ProviderId } from "@/lib/schema/settings";
-import { sourceMaterialSchema } from "@/lib/schema/source";
+import { sourceMaterialSchema, type SourceMaterial } from "@/lib/schema/source";
 import type { IntakeContainer } from "@/lib/schema/source-intake";
+import { sourceLintFlags } from "@/lib/schema/source-lint";
 import { parseYaml, type YamlIssue } from "@/lib/schema/yaml";
 import type { RevisionMeta } from "@/lib/storage";
 import { cn } from "@/lib/utils";
-import { getRevisionSnapshot, restoreSourceRevision, saveSource } from "./actions";
+import { getRevisionSnapshot } from "@/app/revision-actions";
+import { restoreSourceRevision, saveSource } from "./actions";
 import { IntakePanel } from "./intake-panel";
 
 type RightPanel = "intake" | "history" | null;
+
+// Warning-only diagnostics on schema-valid passes; never blocks saving.
+function lintExtras(data: SourceMaterial, doc: Document, docText: string) {
+  return sourceLintDiagnostics(sourceLintFlags(data), doc, docText.length);
+}
 
 export function SourceEditorClient({
   initialText,
   revisions,
   containers,
+  topics,
   providerKeys,
   initialSelection,
 }: {
@@ -38,6 +47,8 @@ export function SourceEditorClient({
   revisions: RevisionMeta[];
   /** Bullet containers in the saved source; null when it doesn't parse. */
   containers: IntakeContainer[] | null;
+  /** Bullet topics in the saved source, for the intake review. */
+  topics: string[];
   providerKeys: Record<ProviderId, boolean>;
   initialSelection: string;
 }) {
@@ -65,6 +76,7 @@ export function SourceEditorClient({
     return {
       data: parsed.doc.toJS() as unknown,
       issues: parsed.ok ? [] : parsed.issues,
+      lint: parsed.ok ? sourceLintFlags(parsed.data) : [],
     };
   }, [view, text]);
   const effectiveIssues = view === "form" && formState ? formState.issues : issues;
@@ -231,6 +243,7 @@ export function SourceEditorClient({
                 text={text}
                 data={formState.data}
                 issues={formState.issues}
+                lint={formState.lint}
                 onEdit={setText}
               />
             </div>
@@ -242,6 +255,7 @@ export function SourceEditorClient({
                 schema={sourceMaterialSchema}
                 onChange={setText}
                 onValidate={setIssues}
+                lintExtras={lintExtras}
               />
             </div>
           )}
@@ -292,6 +306,7 @@ export function SourceEditorClient({
           <div className="flex min-h-0 flex-col">
             <IntakePanel
               containers={containers}
+              topics={topics}
               providerKeys={providerKeys}
               initialSelection={initialSelection}
               editorDirty={text !== lastSavedText}

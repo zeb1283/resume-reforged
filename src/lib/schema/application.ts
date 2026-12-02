@@ -5,8 +5,9 @@ import { z } from "zod";
  * free text (Postgres-portable), so this list is the single source of truth for
  * the status picker, the by-status dashboard view, and server-side validation.
  *
- * "finalized" is auto-set by the Finalize action (lib/render/finalize.ts) when a
- * resume is locked to a PDF; the user advances the rest by hand.
+ * "finalized" is auto-set from draft by the Finalize action
+ * (lib/render/finalize.ts) when a resume is locked to a PDF; re-finalizing a
+ * later status leaves it alone. The user advances the rest by hand.
  */
 export const APPLICATION_STATUSES = [
   "draft",

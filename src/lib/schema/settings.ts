@@ -4,7 +4,7 @@ export const PROVIDER_IDS = ["anthropic", "openai", "google"] as const;
 export const providerIdSchema = z.enum(PROVIDER_IDS);
 export type ProviderId = z.infer<typeof providerIdSchema>;
 
-export const defaultModelSchema = z.object({
+const defaultModelSchema = z.object({
   provider: providerIdSchema,
   model: z.string().min(1),
 });

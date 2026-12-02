@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { isKnownModel } from "@/lib/llm/models";
 import { streamTailoredResume } from "@/lib/llm/pipeline";
-import { getLanguageModel } from "@/lib/llm/registry";
-import { hashText } from "@/lib/schema/keywords";
+import { resolveLanguageModel } from "@/lib/llm/registry";
+import { freshKeywords } from "@/lib/schema/keywords";
 import { parseResume, type Resume } from "@/lib/schema/resume";
 import { providerIdSchema } from "@/lib/schema/settings";
 import { parseSourceMaterial } from "@/lib/schema/source";
@@ -30,11 +29,10 @@ export async function POST(request: NextRequest) {
     return badRequest("Invalid request body.");
   }
   const { group: groupSlug, app: appSlug, provider, model } = body.data;
-  if (!isKnownModel(provider, model)) {
-    return badRequest(`Unknown model "${model}" for provider ${provider}.`);
-  }
 
   const storage = await getStorage();
+  const resolved = await resolveLanguageModel(storage, provider, model);
+  if (!resolved.ok) return badRequest(resolved.error);
   const [group, application] = await Promise.all([
     storage.getGroup(groupSlug),
     storage.getApplication(groupSlug, appSlug),
@@ -46,9 +44,8 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const [settings, jobDescription, sourceText, baseText, jobKeywords] =
+  const [jobDescription, sourceText, baseText, jobKeywords] =
     await Promise.all([
-      storage.getSettings(),
       storage.getJobDescription(groupSlug, appSlug),
       storage.getSourceYaml(),
       storage.getBaseYaml(groupSlug),
@@ -75,30 +72,13 @@ export async function POST(request: NextRequest) {
     baseResume = base.data;
   }
 
-  let languageModel;
-  try {
-    languageModel = getLanguageModel({
-      provider,
-      model,
-      apiKey: settings.apiKeys[provider] ?? "",
-    });
-  } catch (error) {
-    return badRequest(error instanceof Error ? error.message : String(error));
-  }
-
-  // Stale keywords describe a different JD and must not steer tailoring — only
-  // pass them when they were extracted from the current job.md.
-  const keywords =
-    jobKeywords && jobKeywords.jobHash === hashText(jobDescription)
-      ? jobKeywords
-      : undefined;
-
   const handle = streamTailoredResume({
-    model: languageModel,
+    model: resolved.model,
     source: source.data,
     jobDescription,
     baseResume,
-    keywords,
+    // Stale keywords describe a different JD and must not steer tailoring.
+    keywords: freshKeywords(jobKeywords, jobDescription),
     meta: { group: group.slug, role: group.name, job: application.slug },
   });
 
@@ -106,11 +86,25 @@ export async function POST(request: NextRequest) {
   const line = (value: unknown) =>
     encoder.encode(`${JSON.stringify(value)}\n`);
 
+  // Generation deliberately runs to completion and saves even if the client
+  // disconnects (owner's call, 2026-11-17): the result lands as a revision and
+  // shows on the next visit. Once the response is cancelled, enqueue/close
+  // throw, so `send` swallows those errors — otherwise the first post-cancel
+  // partial would abort the loop and skip the save.
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
+      let open = true;
+      const send = (value: unknown) => {
+        if (!open) return;
+        try {
+          controller.enqueue(line(value));
+        } catch {
+          open = false;
+        }
+      };
       try {
         for await (const partial of handle.partials) {
-          controller.enqueue(line({ type: "partial", object: partial }));
+          send({ type: "partial", object: partial });
         }
         const result = await handle.result;
         const saved = await storage.saveResumeYaml(
@@ -121,33 +115,33 @@ export async function POST(request: NextRequest) {
         );
         if (!saved.ok) {
           // Pipeline output is schema-validated, so this is unexpected.
-          controller.enqueue(
-            line({
-              type: "error",
-              message: "Generated resume failed validation on save.",
-            }),
-          );
+          send({
+            type: "error",
+            message: "Generated resume failed validation on save.",
+          });
         } else {
-          controller.enqueue(
-            line({
-              type: "done",
-              provenance: result.provenance,
-              skillFlags: result.skillFlags,
-            }),
-          );
+          send({
+            type: "done",
+            provenance: result.provenance,
+            skillFlags: result.skillFlags,
+          });
         }
       } catch (error) {
-        controller.enqueue(
-          line({
-            type: "error",
-            message:
-              error instanceof Error
-                ? error.message
-                : "Generation failed unexpectedly.",
-          }),
-        );
+        send({
+          type: "error",
+          message:
+            error instanceof Error
+              ? error.message
+              : "Generation failed unexpectedly.",
+        });
       }
-      controller.close();
+      if (open) {
+        try {
+          controller.close();
+        } catch {
+          // Already cancelled by the client.
+        }
+      }
     },
   });
 

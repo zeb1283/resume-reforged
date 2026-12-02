@@ -1,7 +1,8 @@
-import { generateText, jsonSchema, Output, type LanguageModel } from "ai";
+import { generateText, type LanguageModel } from "ai";
 import { z } from "zod";
-import type { DraftBullet } from "@/lib/schema/source-intake";
-import { toWireSchema } from "./pipeline";
+import { bulletPrioritySchema } from "@/lib/schema/source";
+import type { DraftBullet, SourceTopic } from "@/lib/schema/source-intake";
+import { toWireSchema, wireOutput } from "./pipeline";
 
 /**
  * M16 source intake: free-text "what did you do?" → drafted source bullets.
@@ -20,6 +21,10 @@ Hard rules (a violation makes the output worthless):
 - The target container (role, project) is context for tense and phrasing only — never copy facts from it into a bullet.
 - \`skills\` tags: at most 3 per bullet, and only technologies or skills the description itself names. Correcting capitalization is fine ("kubernetes" → "Kubernetes"); inferring adjacent skills is not.
 
+Ranking fields:
+- \`priority\`: 1 only when the description states a concrete outcome or metric at real scope or ownership; 2 for a concrete accomplishment without a strong stated outcome; 3 for routine duties or supporting work. When unsure, choose 2.
+- \`topic\`: if a bullet describes the same accomplishment as one of the existing topics listed, set that topic exactly; otherwise "". Never invent a topic.
+
 Bullet wording:
 - Start each bullet with a strong action verb — past tense for a past role, present tense for a current one. Never open with "Responsible for", "Helped", "Worked on", or a first-person pronoun.
 - Aim for 15-25 words per bullet: action verb + what was done + outcome (only when the description states one).
@@ -31,29 +36,21 @@ Bullet wording:
 // via toWireSchema so no grammar-hostile constraint keywords leak through.
 // Plain strings (no .min(1)): a whitespace-only draft or skill from a sloppy
 // model is tidied away below rather than failing the whole generation.
-export const intakeGenerationSchema = z.strictObject({
+const intakeGenerationSchema = z.strictObject({
   bullets: z.array(
     z.strictObject({
       text: z.string(),
       skills: z.array(z.string()),
+      priority: z.number(), // anything but 1/2/3 is tidied away below
+      topic: z.string(), // "" = none; unknown topics are tidied away below
     }),
   ),
 });
-type IntakeGeneration = z.infer<typeof intakeGenerationSchema>;
 
 // Exported for the regression tests (banned constraint keywords).
 export const intakeWireSchema = toWireSchema(intakeGenerationSchema);
 
-const intakeOutput = Output.object({
-  schema: jsonSchema<IntakeGeneration>(intakeWireSchema, {
-    validate: (value) => {
-      const result = intakeGenerationSchema.safeParse(value);
-      return result.success
-        ? { success: true, value: result.data }
-        : { success: false, error: result.error };
-    },
-  }),
-});
+const intakeOutput = wireOutput(intakeGenerationSchema);
 
 /** The chosen container, reduced to what the prompt needs (tense + context). */
 export interface IntakeContainerContext {
@@ -68,11 +65,14 @@ export interface IntakeDraftInput {
   /** The user's free-text description of what they did. */
   description: string;
   container: IntakeContainerContext;
+  /** Topics already in the saved source; the model may reuse one, never coin one. */
+  topics: SourceTopic[];
 }
 
 export function buildIntakePrompt({
   description,
   container,
+  topics,
 }: Omit<IntakeDraftInput, "model">): string {
   const kind =
     container.section === "work"
@@ -82,10 +82,17 @@ export function buildIntakePrompt({
       : container.section === "projects"
         ? "project"
         : "additional entry";
-  return [
+  const sections = [
     `The bullets will be added under this ${kind}: ${container.label}. Use ${container.current ? "present" : "past"}-tense action verbs.`,
     `## Description\n\n${description.trim()}`,
-  ].join("\n\n");
+  ];
+  if (topics.length > 0) {
+    const list = topics.map(({ topic, example }) => `- ${topic} — "${example}"`);
+    sections.push(
+      `## Existing topics\n\nEach with an example bullet, for matching only — never copy facts from the examples into a bullet.\n\n${list.join("\n")}`,
+    );
+  }
+  return sections.join("\n\n");
 }
 
 /**
@@ -104,11 +111,17 @@ export async function draftSourceBullets(
     system: INTAKE_SYSTEM_PROMPT,
     prompt: buildIntakePrompt(input),
   });
+  const knownTopics = new Set(input.topics.map(({ topic }) => topic));
   const drafts = result.output.bullets
-    .map((bullet) => ({
-      text: bullet.text.trim(),
-      skills: bullet.skills.map((s) => s.trim()).filter((s) => s !== ""),
-    }))
+    .map((bullet) => {
+      const topic = bullet.topic.trim();
+      return {
+        text: bullet.text.trim(),
+        skills: bullet.skills.map((s) => s.trim()).filter((s) => s !== ""),
+        priority: bulletPrioritySchema.safeParse(bullet.priority).data,
+        topic: knownTopics.has(topic) ? topic : undefined,
+      };
+    })
     .filter((bullet) => bullet.text !== "");
   if (drafts.length === 0) {
     throw new Error("The model returned no usable bullets.");

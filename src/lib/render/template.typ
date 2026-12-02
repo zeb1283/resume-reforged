@@ -11,21 +11,30 @@
 #let sans = "Source Sans 3"
 #let muted = luma(90)
 
-// meta.style.density (default 1) scales body text and margins together: < 1
-// compresses to fit one page, > 1 loosens. At 1 every term below is unchanged,
-// so a resume with no style block renders identically (page-count fixtures).
-// All in-entry spacing is in `em`, so it tracks the scaled body size for free.
+// meta.style.density (default 1) scales every font size and the margins
+// together: < 1 compresses to fit one page, > 1 loosens. At 1 every term below
+// is unchanged, so a resume with no style block renders identically
+// (page-count fixtures). All in-entry spacing is in `em`, so it tracks the
+// scaled sizes for free. Never add a fixed pt size — use one of these.
 #let density = resume.at("meta", default: (:)).at("style", default: (:)).at("density", default: 1.0)
 
+#let body-size = 10.5pt * density
+// Education/project details, the summary, and the contact line read at body size.
+#let detail-size = body-size
+#let label-size = 11pt * density
+#let section-size = 11pt * density
+#let title-size = 12pt * density
+#let name-size = 19pt * density
+
 #set page(paper: "us-letter", margin: (x: 0.6in * density, y: 0.55in * density))
-#set text(font: sans, size: 10pt * density)
+#set text(font: sans, size: body-size)
 // Tight within-bullet line spacing so wrapped (2-line) bullets read as a unit.
 #set par(leading: 0.42em)
 // Tight bullet-to-bullet spacing within an entry.
 #set list(tight: true, indent: 0.5em, body-indent: 0.5em, spacing: 0.42em)
 
 // Prominent entry headings (job role, project name, school).
-#let title-text(body) = text(weight: "bold", size: 11.5pt, body)
+#let title-text(body) = text(weight: "bold", size: title-size, body)
 
 #let date-range(item) = {
   let start = item.at("start", default: none)
@@ -38,7 +47,7 @@
 
 #let section(title, body) = {
   v(1.05em, weak: true)
-  text(font: serif, weight: "semibold", size: 10.5pt, tracking: 0.07em, upper(title))
+  text(font: serif, weight: "semibold", size: section-size, tracking: 0.07em, upper(title))
   // Pull the rule up close under the section title.
   v(-0.78em)
   line(length: 100%, stroke: 0.5pt + luma(150))
@@ -55,12 +64,12 @@
       columns: (1fr, auto),
       column-gutter: 1em,
       main,
-      align(top + right, text(size: 10pt, fill: muted, aside)),
+      align(top + right, text(size: body-size, fill: muted, aside)),
     )
   }
   if details.len() > 0 {
     v(0.42em, weak: true)
-    text(size: 9.5pt, details.join(linebreak()))
+    text(size: detail-size, details.join(linebreak()))
   }
   if bullets.len() > 0 {
     v(0.45em, weak: true)
@@ -71,10 +80,10 @@
 // ----- Header -----
 
 #align(center, {
-  text(font: serif, size: 19pt, weight: "bold", basics.name)
+  text(font: serif, size: name-size, weight: "bold", basics.name)
   if "label" in basics {
     v(0.45em, weak: true)
-    text(size: 10.5pt, fill: muted, basics.label)
+    text(size: label-size, fill: muted, basics.label)
   }
   let parts = ()
   if "clearance" in basics { parts.push([#basics.clearance]) }
@@ -85,14 +94,14 @@
   for l in basics.at("links", default: ()) { parts.push(link(l.url)[#l.label]) }
   if parts.len() > 0 {
     v(0.5em, weak: true)
-    text(size: 9.5pt, parts.join([#h(0.45em)·#h(0.45em)]))
+    text(size: detail-size, parts.join([#h(0.45em)·#h(0.45em)]))
   }
 })
 
 // Tailored 2-3 line summary, directly under the header.
 #if "summary" in resume {
   v(0.55em, weak: true)
-  text(size: 9.5pt, resume.summary)
+  text(size: detail-size, resume.summary)
 }
 
 // ----- Sections -----
@@ -119,7 +128,7 @@
             columns: (1fr, auto),
             column-gutter: 1em,
             [#text(weight: "semibold")[#p.role]],
-            align(top + right, text(size: 10pt, fill: muted, date-range(p))),
+            align(top + right, text(size: body-size, fill: muted, date-range(p))),
           )
           if p.bullets.len() > 0 {
             v(0.45em, weak: true)

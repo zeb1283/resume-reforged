@@ -1,6 +1,13 @@
 import { isMap, isSeq } from "yaml";
 import { z } from "zod";
-import { sourceMaterialSchema, type SourceMaterial } from "./source";
+import {
+  bulletPrioritySchema,
+  bulletTopicSchema,
+  DEFAULT_BULLET_PRIORITY,
+  sourceBullets,
+  sourceMaterialSchema,
+  type SourceMaterial,
+} from "./source";
 import { parseYaml } from "./yaml";
 
 // M16 source intake: turn LLM-drafted (then user-edited) bullets into source
@@ -11,6 +18,8 @@ import { parseYaml } from "./yaml";
 export const draftBulletSchema = z.strictObject({
   text: z.string().min(1),
   skills: z.array(z.string()),
+  priority: bulletPrioritySchema.optional(),
+  topic: bulletTopicSchema.optional(),
 });
 export type DraftBullet = z.infer<typeof draftBulletSchema>;
 
@@ -90,6 +99,23 @@ export function listIntakeContainers(source: SourceMaterial): IntakeContainer[] 
   return containers;
 }
 
+export interface SourceTopic {
+  topic: string;
+  /** Text of the first bullet using it, so a reader knows what the slug means. */
+  example: string;
+}
+
+/** Every distinct bullet topic in the source, in document order. */
+export function listSourceTopics(source: SourceMaterial): SourceTopic[] {
+  const examples = new Map<string, string>();
+  for (const { bullet } of sourceBullets(source)) {
+    if (bullet.topic !== undefined && !examples.has(bullet.topic)) {
+      examples.set(bullet.topic, bullet.text);
+    }
+  }
+  return [...examples].map(([topic, example]) => ({ topic, example }));
+}
+
 /**
  * Mint a stable bullet id from the bullet text: the first few words as a
  * lowercase slug, numbered past collisions. Must satisfy the source schema's
@@ -125,6 +151,9 @@ const CONTAINER_GONE =
  * YAML. Document-mode edit: comments and ordering elsewhere in the file
  * survive untouched. Returns the new document text; nothing is written here —
  * the caller saves through storage so the normal revision path applies.
+ *
+ * Intake only reuses topics, so one the document no longer has is dropped. The
+ * default priority isn't written, to keep the YAML free of noise.
  */
 export function appendSourceBullets(
   text: string,
@@ -133,6 +162,7 @@ export function appendSourceBullets(
 ): AppendBulletsResult {
   const cleaned = bullets
     .map((bullet) => ({
+      ...bullet,
       text: bullet.text.trim(),
       skills: bullet.skills.map((s) => s.trim()).filter((s) => s !== ""),
     }))
@@ -179,17 +209,8 @@ export function appendSourceBullets(
     bulletsPath = ["extras", target.index, "bullets"];
   }
 
-  const used = new Set<string>();
-  for (const entry of source.work) {
-    for (const position of entry.positions) {
-      for (const bullet of position.bullets) used.add(bullet.id);
-    }
-  }
-  for (const section of [source.projects, source.extras]) {
-    for (const entry of section) {
-      for (const bullet of entry.bullets) used.add(bullet.id);
-    }
-  }
+  const used = new Set(sourceBullets(source).map((v) => v.bullet.id));
+  const topics = new Set(listSourceTopics(source).map(({ topic }) => topic));
 
   const doc = parsed.doc;
   // `bullets` is schema-defaulted, so the key may be absent (or `bullets:`
@@ -200,11 +221,15 @@ export function appendSourceBullets(
   for (const bullet of cleaned) {
     const id = freshBulletId(bullet.text, used);
     used.add(id);
-    const node = doc.createNode(
-      bullet.skills.length > 0
-        ? { id, text: bullet.text, skills: bullet.skills }
-        : { id, text: bullet.text },
-    );
+    const { skills, priority, topic } = bullet;
+    const node = doc.createNode({
+      id,
+      text: bullet.text,
+      ...(skills.length > 0 && { skills }),
+      ...(priority !== undefined &&
+        priority !== DEFAULT_BULLET_PRIORITY && { priority }),
+      ...(topic !== undefined && topics.has(topic) && { topic }),
+    });
     // Match the hand-authored style: skills as a flow seq ([A, B]).
     if (isMap(node)) {
       const skillsNode = node.get("skills");

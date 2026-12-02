@@ -5,6 +5,9 @@ import type {
   SkillProvenanceFlag,
 } from "@/lib/llm/provenance";
 import type { DateFlag } from "@/lib/schema/dates";
+import type { LayoutFlag } from "@/lib/schema/layout";
+import type { SourceLintFlag } from "@/lib/schema/source-lint";
+import type { TopicDuplicateFlag } from "@/lib/schema/topic-dupes";
 import { rangeForPath, type YamlIssue } from "@/lib/schema/yaml";
 
 /**
@@ -117,6 +120,79 @@ export function dateDiagnostics(
     const from = Math.min(range[0], docLength);
     const to = Math.min(Math.max(range[1], from), docLength);
     diagnostics.push({ from, to, severity: "warning", message: flag.message });
+  }
+  return diagnostics;
+}
+
+/**
+ * Warning diagnostics for the one-page layout limits (bullets per position,
+ * bullet length, project description length). Anchored on the offending node;
+ * warning-only so lintExtras never blocks a save (M15 rule).
+ */
+export function layoutDiagnostics(
+  flags: LayoutFlag[],
+  doc: Document,
+  docLength: number,
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const flag of flags) {
+    const range = rangeForPath(doc, flag.path);
+    if (!range) continue;
+    const from = Math.min(range[0], docLength);
+    const to = Math.min(Math.max(range[1], from), docLength);
+    diagnostics.push({ from, to, severity: "warning", message: flag.message });
+  }
+  return diagnostics;
+}
+
+/**
+ * Warning diagnostics for the source-material lint (M33: single-use topics).
+ * Anchored on the offending node; warning-only so lintExtras never blocks a
+ * save (M15 rule).
+ */
+export function sourceLintDiagnostics(
+  flags: SourceLintFlag[],
+  doc: Document,
+  docLength: number,
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const flag of flags) {
+    const range = rangeForPath(doc, flag.path);
+    if (!range) continue;
+    const from = Math.min(range[0], docLength);
+    const to = Math.min(Math.max(range[1], from), docLength);
+    diagnostics.push({ from, to, severity: "warning", message: flag.message });
+  }
+  return diagnostics;
+}
+
+/** Explanation of a topic duplicate (also shown by the form). */
+export function topicDuplicateMessage(flag: TopicDuplicateFlag): string {
+  return `Covers the same topic "${flag.topic}" as bullet "${flag.otherSourceId}" — keep one.`;
+}
+
+/**
+ * Warning diagnostics on resume bullets that repeat the source `topic` of an
+ * earlier bullet in the same entry (M35). Anchored on the bullet node; warning-only so lintExtras never
+ * blocks a save (M15 rule).
+ */
+export function topicDiagnostics(
+  flags: TopicDuplicateFlag[],
+  doc: Document,
+  docLength: number,
+): Diagnostic[] {
+  const diagnostics: Diagnostic[] = [];
+  for (const flag of flags) {
+    const range = rangeForPath(doc, flag.path);
+    if (!range) continue;
+    const from = Math.min(range[0], docLength);
+    const to = Math.min(Math.max(range[1], from), docLength);
+    diagnostics.push({
+      from,
+      to,
+      severity: "warning",
+      message: topicDuplicateMessage(flag),
+    });
   }
   return diagnostics;
 }

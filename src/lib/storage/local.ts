@@ -79,12 +79,23 @@ export class LocalStorage implements Storage {
   }
 
   async getSettings(): Promise<Settings> {
+    const raw = await this.readOptional(configPath(this.dir));
+    if (raw === null) return DEFAULT_SETTINGS;
+    // Anything but a missing file must fail loudly: falling back to defaults
+    // here would let the next updateSettings() overwrite the stored API keys.
+    let detail: string;
     try {
-      const raw = await fs.readFile(configPath(this.dir), "utf8");
-      return settingsSchema.parse(JSON.parse(raw));
-    } catch {
-      return DEFAULT_SETTINGS;
+      const parsed = settingsSchema.safeParse(JSON.parse(raw));
+      if (parsed.success) return parsed.data;
+      detail = parsed.error.issues
+        .map((issue) => `${issue.path.join(".") || "(root)"}: ${issue.message}`)
+        .join("; ");
+    } catch (error) {
+      detail = error instanceof Error ? error.message : String(error);
     }
+    throw new Error(
+      `config.json is invalid (${detail}) — fix or delete it; your API keys are in that file.`,
+    );
   }
 
   async updateSettings(update: SettingsUpdate): Promise<Settings> {
@@ -121,7 +132,7 @@ export class LocalStorage implements Storage {
     if (!parsed.ok) {
       return { ok: false, issues: parsed.issues };
     }
-    await fs.writeFile(sourcePath(this.dir), text);
+    await this.writeFileAtomic(sourcePath(this.dir), text);
     const revision = await this.recordRevision(
       "source",
       SOURCE_DOCUMENT_REF,
@@ -287,7 +298,7 @@ export class LocalStorage implements Storage {
     await fs.mkdir(applicationDir(this.dir, group.slug, row.slug), {
       recursive: true,
     });
-    await fs.writeFile(
+    await this.writeFileAtomic(
       jobPath(this.dir, group.slug, row.slug),
       input.jobDescription,
     );
@@ -298,7 +309,7 @@ export class LocalStorage implements Storage {
     if (input.seedFromBase ?? true) {
       const baseYaml = await this.getBaseYaml(group.slug);
       if (baseYaml !== null) {
-        await fs.writeFile(
+        await this.writeFileAtomic(
           resumeYamlPath(this.dir, group.slug, row.slug),
           baseYaml,
         );
@@ -366,7 +377,7 @@ export class LocalStorage implements Storage {
   }
 
   async getJobDescription(groupSlug: string, appSlug: string): Promise<string> {
-    return fs.readFile(jobPath(this.dir, groupSlug, appSlug), "utf8");
+    return (await this.readOptional(jobPath(this.dir, groupSlug, appSlug))) ?? "";
   }
 
   async saveJobDescription(
@@ -375,7 +386,7 @@ export class LocalStorage implements Storage {
     text: string,
   ): Promise<void> {
     const application = await this.requireApplication(groupSlug, appSlug);
-    await fs.writeFile(jobPath(this.dir, groupSlug, appSlug), text);
+    await this.writeFileAtomic(jobPath(this.dir, groupSlug, appSlug), text);
     this.db
       .update(applications)
       .set({ updatedAt: new Date() })
@@ -410,7 +421,7 @@ export class LocalStorage implements Storage {
     keywords: JobKeywords,
   ): Promise<void> {
     const application = await this.requireApplication(groupSlug, appSlug);
-    await fs.writeFile(
+    await this.writeFileAtomic(
       keywordsPath(this.dir, groupSlug, appSlug),
       JSON.stringify(keywords, null, 2) + "\n",
     );
@@ -493,7 +504,7 @@ export class LocalStorage implements Storage {
     assertFinalPdfName(fileName);
     await fs.mkdir(finalDir(this.dir, groupSlug, appSlug), { recursive: true });
     const file = finalPdfPath(this.dir, groupSlug, appSlug, fileName);
-    await fs.writeFile(file, pdf);
+    await this.writeFileAtomic(file, pdf);
     const stat = await fs.stat(file);
     return { fileName, createdAt: stat.mtime, size: stat.size };
   }
@@ -568,7 +579,7 @@ export class LocalStorage implements Storage {
     if (!parsed.ok) {
       return { ok: false, issues: parsed.issues };
     }
-    await fs.writeFile(file, text);
+    await this.writeFileAtomic(file, text);
     const revision = await this.recordRevision(kind, ref, text, message);
     return { ok: true, revision };
   }
@@ -626,10 +637,34 @@ export class LocalStorage implements Storage {
 
   private async writeConfig(settings: Settings): Promise<void> {
     const file = configPath(this.dir);
-    await fs.writeFile(file, JSON.stringify(settings, null, 2) + "\n", {
-      mode: CONFIG_MODE,
-    });
-    // mode in writeFile only applies on creation; enforce on every write.
-    await fs.chmod(file, CONFIG_MODE);
+    await this.writeFileAtomic(
+      file,
+      JSON.stringify(settings, null, 2) + "\n",
+      CONFIG_MODE,
+    );
+  }
+
+  // Write to a sibling temp file, then rename over the target: a crash leaves
+  // either the old file or the new one, never a truncated one. Same dir ⇒ same
+  // filesystem ⇒ rename is atomic. The temp name doesn't end in the target's
+  // extension, so a leftover `x.pdf.<uuid>.tmp` never shows in listFinalPdfs.
+  // Callers write the file before the revision row, so a crash between the two
+  // loses at most one revision row, never file content.
+  private async writeFileAtomic(
+    file: string,
+    data: string | Uint8Array,
+    mode?: number,
+  ): Promise<void> {
+    const tmp = `${file}.${crypto.randomUUID()}.tmp`;
+    try {
+      await fs.writeFile(tmp, data, mode === undefined ? undefined : { mode });
+      // writeFile's mode is masked by umask; enforce it on the temp file so the
+      // target is never briefly more readable than `mode`.
+      if (mode !== undefined) await fs.chmod(tmp, mode);
+      await fs.rename(tmp, file);
+    } catch (error) {
+      await fs.rm(tmp, { force: true }).catch(() => {});
+      throw error;
+    }
   }
 }

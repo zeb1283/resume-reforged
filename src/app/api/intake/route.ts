@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { draftSourceBullets } from "@/lib/llm/intake";
-import { isKnownModel } from "@/lib/llm/models";
-import { getLanguageModel } from "@/lib/llm/registry";
+import { resolveLanguageModel } from "@/lib/llm/registry";
 import { providerIdSchema } from "@/lib/schema/settings";
+import { parseSourceMaterial } from "@/lib/schema/source";
+import { listSourceTopics } from "@/lib/schema/source-intake";
 import { getStorage } from "@/lib/storage";
 
 const bodySchema = z.object({
@@ -22,37 +23,30 @@ function badRequest(error: string) {
 }
 
 // POST { provider, model, description, container } → { bullets: [{ text,
-// skills }] }. Drafting only — nothing is saved; the accept step goes through
-// the acceptIntakeBullets server action.
+// skills, priority?, topic? }] }. Drafting only — the saved source is read for
+// its topics but nothing is written; the accept step goes through the
+// acceptIntakeBullets server action.
 export async function POST(request: NextRequest) {
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) {
     return badRequest("Invalid request body.");
   }
   const { provider, model, description, container } = body.data;
-  if (!isKnownModel(provider, model)) {
-    return badRequest(`Unknown model "${model}" for provider ${provider}.`);
-  }
 
   const storage = await getStorage();
-  const settings = await storage.getSettings();
+  const resolved = await resolveLanguageModel(storage, provider, model);
+  if (!resolved.ok) return badRequest(resolved.error);
 
-  let languageModel;
-  try {
-    languageModel = getLanguageModel({
-      provider,
-      model,
-      apiKey: settings.apiKeys[provider] ?? "",
-    });
-  } catch (error) {
-    return badRequest(error instanceof Error ? error.message : String(error));
-  }
+  // Topics are a nicety: an invalid source must not block drafting.
+  const source = parseSourceMaterial(await storage.getSourceYaml());
+  const topics = source.ok ? listSourceTopics(source.data) : [];
 
   try {
     const bullets = await draftSourceBullets({
-      model: languageModel,
+      model: resolved.model,
       description,
       container,
+      topics,
     });
     return NextResponse.json({ bullets });
   } catch (error) {

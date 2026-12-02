@@ -119,4 +119,18 @@ describe("finalizeResume", () => {
     });
     await expect(storage.listFinalPdfs(group, app)).resolves.toEqual([]);
   });
+
+  it.each([
+    ["draft", "finalized"],
+    ["finalized", "finalized"],
+    ["applied", "applied"],
+    ["interviewing", "interviewing"],
+  ] as const)("status %s → %s after finalize", async (before, after) => {
+    await storage.saveResumeYaml(group, app, SAMPLE_RESUME, "tailored");
+    await storage.setApplicationStatus(group, app, before);
+
+    const result = await finalizeResume(storage, group, app);
+    if (!result.ok) throw new Error(result.error);
+    expect((await storage.getApplication(group, app))?.status).toBe(after);
+  });
 });

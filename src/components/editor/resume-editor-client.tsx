@@ -5,16 +5,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Document } from "yaml";
 import {
   autoFitResume,
-  getRevisionSnapshot,
   restoreResumeDocument,
   saveResumeDocument,
   trimResumeWithAi,
 } from "@/app/groups/[group]/editor-actions";
+import { getRevisionSnapshot } from "@/app/revision-actions";
 import {
   dateDiagnostics,
+  layoutDiagnostics,
   formatPath,
   provenanceDiagnostics,
   skillProvenanceDiagnostics,
+  topicDiagnostics,
 } from "@/components/editor/diagnostics";
 import { DocumentForm } from "@/components/editor/document-form";
 import {
@@ -33,13 +35,15 @@ import {
 import { YamlEditor } from "@/components/editor/yaml-editor";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { PROVIDER_LIST } from "@/lib/llm/models";
+import { ModelOptions } from "@/components/model-options";
 import { checkProvenance, checkSkillProvenance } from "@/lib/llm/provenance";
 import { dateConsistencyFlags } from "@/lib/schema/dates";
 import type { JobKeywords } from "@/lib/schema/keywords";
+import { layoutFlags } from "@/lib/schema/layout";
 import { resumeSchema, type Resume } from "@/lib/schema/resume";
 import type { ProviderId } from "@/lib/schema/settings";
 import type { SourceMaterial } from "@/lib/schema/source";
+import { topicDuplicateFlags } from "@/lib/schema/topic-dupes";
 import { parseYaml, type YamlIssue } from "@/lib/schema/yaml";
 import type { DocumentTarget, RevisionMeta } from "@/lib/storage";
 
@@ -141,6 +145,10 @@ export function ResumeEditorClient({
         parsed.ok && source !== null
           ? checkSkillProvenance(parsed.data, source)
           : [],
+      topicDupes:
+        parsed.ok && source !== null
+          ? topicDuplicateFlags(parsed.data, source)
+          : [],
     };
   }, [view, text, source]);
   const effectiveIssues =
@@ -174,7 +182,9 @@ export function ResumeEditorClient({
   // Runs only on schema-valid passes, so flags always describe current text.
   const lintExtras = useCallback(
     (data: Resume, doc: Document, docText: string) => {
-      if (source === null) return [];
+      // Layout limits need no source material, so they lint even without one.
+      const layout = layoutDiagnostics(layoutFlags(data), doc, docText.length);
+      if (source === null) return layout;
       const flags = checkProvenance(data, source);
       const skillFlags = checkSkillProvenance(data, source);
       setProvenanceCount(flags.length);
@@ -183,6 +193,12 @@ export function ResumeEditorClient({
         ...provenanceDiagnostics(flags, doc, docText.length),
         ...skillProvenanceDiagnostics(skillFlags, doc, docText.length),
         ...dateDiagnostics(dateConsistencyFlags(data), doc, docText.length),
+        ...topicDiagnostics(
+          topicDuplicateFlags(data, source),
+          doc,
+          docText.length,
+        ),
+        ...layout,
       ];
     },
     [source],
@@ -380,6 +396,7 @@ export function ResumeEditorClient({
               data={formState.data}
               issues={formState.issues}
               provenance={formState.flags}
+              topicDupes={formState.topicDupes}
               onEdit={setText}
             />
           </div>
@@ -507,19 +524,7 @@ export function ResumeEditorClient({
                     disabled={trimBusy !== null}
                     className="border-input bg-forge-inset text-forge-heading focus-visible:border-ring h-8 rounded-md border px-2 font-mono text-[11px] outline-none disabled:opacity-50"
                   >
-                    {PROVIDER_LIST.map((providerInfo) => (
-                      <optgroup key={providerInfo.id} label={providerInfo.label}>
-                        {providerInfo.models.map((modelOption) => (
-                          <option
-                            key={modelOption.id}
-                            value={`${providerInfo.id}:${modelOption.id}`}
-                          >
-                            {modelOption.label}
-                            {providerKeys[providerInfo.id] ? "" : " — no key"}
-                          </option>
-                        ))}
-                      </optgroup>
-                    ))}
+                    <ModelOptions providerKeys={providerKeys} />
                   </select>
                   <Button
                     size="sm"

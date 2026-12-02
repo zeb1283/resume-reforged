@@ -1,5 +1,9 @@
 import type { SaveYamlResult, Storage } from "./types";
-import { baseDocumentRef, resumeDocumentRef } from "./types";
+import {
+  baseDocumentRef,
+  resumeDocumentRef,
+  SOURCE_DOCUMENT_REF,
+} from "./types";
 
 /**
  * A saveable resume-shaped document: a group's base resume or an
@@ -9,6 +13,13 @@ import { baseDocumentRef, resumeDocumentRef } from "./types";
 export type DocumentTarget =
   | { kind: "base"; group: string }
   | { kind: "resume"; group: string; app: string };
+
+/**
+ * Anything with revision history that can be restored: a resume-shaped
+ * DocumentTarget or the source material. Kept separate from DocumentTarget,
+ * which is the resume-shaped save target trim/autofit rely on.
+ */
+export type RestorableTarget = DocumentTarget | { kind: "source" };
 
 export type RestoreDocumentResult =
   | { ok: true; text: string }
@@ -52,23 +63,24 @@ export function getDocument(
  */
 export async function restoreDocumentRevision(
   storage: Storage,
-  target: DocumentTarget,
+  target: RestorableTarget,
   revisionId: string,
 ): Promise<RestoreDocumentResult> {
   const revision = await storage.getRevision(revisionId);
+  const ref =
+    target.kind === "source" ? SOURCE_DOCUMENT_REF : documentRef(target);
   if (
     !revision ||
     revision.documentKind !== target.kind ||
-    revision.documentRef !== documentRef(target)
+    revision.documentRef !== ref
   ) {
     return { ok: false, error: "Revision not found." };
   }
-  const result = await saveDocument(
-    storage,
-    target,
-    revision.yamlSnapshot,
-    `Restored revision from ${revision.createdAt.toISOString()}`,
-  );
+  const message = `Restored revision from ${revision.createdAt.toISOString()}`;
+  const result =
+    target.kind === "source"
+      ? await storage.saveSourceYaml(revision.yamlSnapshot, message)
+      : await saveDocument(storage, target, revision.yamlSnapshot, message);
   if (!result.ok) {
     return {
       ok: false,

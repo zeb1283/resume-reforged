@@ -6,12 +6,16 @@ import type {
 } from "@/lib/llm/provenance";
 import { resumeSchema } from "@/lib/schema/resume";
 import { sourceMaterialSchema } from "@/lib/schema/source";
+import { sourceLintFlags } from "@/lib/schema/source-lint";
+import { topicDuplicateFlags } from "@/lib/schema/topic-dupes";
 import { parseYaml } from "@/lib/schema/yaml";
 import {
   formatPath,
   issuesToDiagnostics,
   provenanceDiagnostics,
   skillProvenanceDiagnostics,
+  sourceLintDiagnostics,
+  topicDiagnostics,
 } from "./diagnostics";
 
 describe("issuesToDiagnostics", () => {
@@ -227,6 +231,84 @@ describe("skillProvenanceDiagnostics", () => {
     expect(
       skillProvenanceDiagnostics([], parsedDoc(), resumeText.length),
     ).toEqual([]);
+  });
+});
+
+describe("sourceLintDiagnostics", () => {
+  it("puts a warning on the single-use topic's value", () => {
+    const text = [
+      "basics:",
+      "  name: Jane Doe",
+      "projects:",
+      "  - name: Sidecar",
+      "    bullets:",
+      "      - id: p-1",
+      "        text: Built a sidecar",
+      "        topic: lonely-topic",
+      "",
+    ].join("\n");
+    const result = parseYaml(text, sourceMaterialSchema);
+    if (!result.ok) throw new Error("test source must parse");
+    const diagnostics = sourceLintDiagnostics(
+      sourceLintFlags(result.data),
+      result.doc,
+      text.length,
+    );
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0].severity).toBe("warning");
+    expect(text.slice(diagnostics[0].from, diagnostics[0].to)).toBe(
+      "lonely-topic",
+    );
+  });
+});
+
+describe("topicDiagnostics", () => {
+  const source = sourceMaterialSchema.parse({
+    basics: { name: "Jane Doe" },
+    projects: [
+      {
+        name: "Sidecar",
+        bullets: [
+          { id: "p-1", text: "Sped it up", topic: "perf" },
+          { id: "p-2", text: "Made it fast", topic: "perf" },
+        ],
+      },
+    ],
+  });
+  const first = [
+    "basics:",
+    "  name: Jane Doe",
+    "projects:",
+    "  - name: Sidecar",
+    "    bullets:",
+    "      - text: Sped it up",
+    "        sourceId: p-1",
+    "",
+  ].join("\n");
+  const both = `${first}      - text: Made it fast\n        sourceId: p-2\n`;
+
+  function lint(text: string) {
+    const result = parseYaml(text, resumeSchema);
+    if (!result.ok) throw new Error("test resume must parse");
+    return topicDiagnostics(
+      topicDuplicateFlags(result.data, source),
+      result.doc,
+      text.length,
+    );
+  }
+
+  it("puts a warning on the duplicate bullet and names the earlier one", () => {
+    const diagnostics = lint(both);
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]).toMatchObject({
+      from: both.indexOf("text: Made it fast"),
+      severity: "warning",
+      message: 'Covers the same topic "perf" as bullet "p-1" — keep one.',
+    });
+  });
+
+  it("clears once the duplicate is removed", () => {
+    expect(lint(first)).toEqual([]);
   });
 });
 

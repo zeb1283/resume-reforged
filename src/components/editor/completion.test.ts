@@ -39,6 +39,16 @@ describe("yamlSchemaCompletion", () => {
     expect(labels(result)).not.toContain("meta");
   });
 
+  it("offers priority and topic on a source bullet", () => {
+    const result = complete(
+      "projects:\n  - name: S\n    bullets:\n      - id: p-1\n        text: Built\n        |",
+      { schema: sourceMaterialSchema },
+    );
+    expect(labels(result)).toEqual(
+      expect.arrayContaining(["priority", "topic"]),
+    );
+  });
+
   it("completes a half-typed nested key and excludes present siblings", () => {
     const result = complete("basics:\n  name: Zeb\n  e|");
     expect(labels(result)).toContain("email");

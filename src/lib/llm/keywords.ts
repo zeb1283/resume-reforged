@@ -1,7 +1,7 @@
-import { generateText, jsonSchema, Output, type LanguageModel } from "ai";
+import { generateText, type LanguageModel } from "ai";
 import { z } from "zod";
 import type { KeywordEntry } from "@/lib/schema/keywords";
-import { toWireSchema } from "./pipeline";
+import { toWireSchema, wireOutput } from "./pipeline";
 
 /**
  * M20 JD keyword extraction: one structured-output call pulls the job
@@ -40,25 +40,15 @@ const keywordEntryGenerationSchema = z.strictObject({
   keyword: z.string(),
   variants: z.array(z.string()),
 });
-export const keywordGenerationSchema = z.strictObject({
+const keywordGenerationSchema = z.strictObject({
   hard: z.array(keywordEntryGenerationSchema),
   soft: z.array(keywordEntryGenerationSchema),
 });
-type KeywordGeneration = z.infer<typeof keywordGenerationSchema>;
 
 // Exported for the regression tests (banned constraint keywords).
 export const keywordWireSchema = toWireSchema(keywordGenerationSchema);
 
-const keywordOutput = Output.object({
-  schema: jsonSchema<KeywordGeneration>(keywordWireSchema, {
-    validate: (value) => {
-      const result = keywordGenerationSchema.safeParse(value);
-      return result.success
-        ? { success: true, value: result.data }
-        : { success: false, error: result.error };
-    },
-  }),
-});
+const keywordOutput = wireOutput(keywordGenerationSchema);
 
 export function buildKeywordPrompt(jobDescription: string): string {
   return `## Job description\n\n${jobDescription.trim()}`;

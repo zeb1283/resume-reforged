@@ -100,6 +100,11 @@ export interface ApplicationDetailsUpdate {
  * directly. Methods are added milestone by milestone; M0 only needs settings.
  */
 export interface Storage {
+  /**
+   * config.json, or the defaults when it doesn't exist. Throws when the file
+   * exists but is unreadable JSON or fails the schema — never falls back to
+   * defaults, so updateSettings() can't overwrite stored API keys.
+   */
   getSettings(): Promise<Settings>;
   updateSettings(update: SettingsUpdate): Promise<Settings>;
   /**
@@ -153,7 +158,10 @@ export interface Storage {
    * its base resume are untouched. Throws if the application doesn't exist.
    */
   deleteApplication(groupSlug: string, appSlug: string): Promise<void>;
-  /** The job description pasted at application creation (job.md). */
+  /**
+   * The job description pasted at application creation (job.md), or `""`
+   * when job.md is missing.
+   */
   getJobDescription(groupSlug: string, appSlug: string): Promise<string>;
   /**
    * Rewrite job.md with an updated job description (stored verbatim). No

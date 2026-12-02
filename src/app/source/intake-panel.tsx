@@ -5,7 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { PROVIDER_LIST } from "@/lib/llm/models";
+import { DraftBulletFields } from "@/components/draft-bullet-fields";
+import { ModelOptions } from "@/components/model-options";
 import type { ProviderId } from "@/lib/schema/settings";
 import {
   intakeTargetLabel,
@@ -17,6 +18,8 @@ import { acceptIntakeBullets } from "./actions";
 interface IntakePanelProps {
   /** Bullet containers in the saved source (non-empty — the parent gates). */
   containers: IntakeContainer[];
+  /** Bullet topics in the saved source. */
+  topics: string[];
   /** Which providers have an API key configured (booleans only — no keys). */
   providerKeys: Record<ProviderId, boolean>;
   /** Preselected "provider:model", from settings.defaultModel. */
@@ -26,7 +29,7 @@ interface IntakePanelProps {
   onAccepted(text: string, notice: string): void;
 }
 
-interface DraftRow {
+interface DraftRow extends Pick<DraftBullet, "priority" | "topic"> {
   include: boolean;
   text: string;
   /** Comma-separated in the UI; parsed back to a list on accept. */
@@ -43,6 +46,7 @@ const SECTION_LABELS: Record<IntakeContainer["target"]["section"], string> = {
 
 export function IntakePanel({
   containers,
+  topics,
   providerKeys,
   initialSelection,
   editorDirty,
@@ -102,6 +106,8 @@ export function IntakePanel({
           include: true,
           text: bullet.text,
           skills: bullet.skills.join(", "),
+          priority: bullet.priority,
+          topic: bullet.topic,
         })),
       );
       setPhase("review");
@@ -127,6 +133,8 @@ export function IntakePanel({
             .split(",")
             .map((s) => s.trim())
             .filter((s) => s !== ""),
+          priority: row.priority,
+          topic: row.topic,
         })),
       );
       if (result.ok) {
@@ -192,19 +200,7 @@ export function IntakePanel({
                 disabled={busy}
                 className={selectClass}
               >
-                {PROVIDER_LIST.map((providerInfo) => (
-                  <optgroup key={providerInfo.id} label={providerInfo.label}>
-                    {providerInfo.models.map((modelOption) => (
-                      <option
-                        key={modelOption.id}
-                        value={`${providerInfo.id}:${modelOption.id}`}
-                      >
-                        {modelOption.label}
-                        {providerKeys[providerInfo.id] ? "" : " — no API key"}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
+                <ModelOptions providerKeys={providerKeys} />
               </select>
             </label>
           </div>
@@ -285,6 +281,13 @@ export function IntakePanel({
                       className="h-7 font-mono text-[12px]"
                     />
                   </label>
+                  <DraftBulletFields
+                    priority={row.priority}
+                    topic={row.topic}
+                    topics={topics}
+                    disabled={!row.include || phase === "accepting"}
+                    onChange={(patch) => updateDraft(index, patch)}
+                  />
                 </div>
               </li>
             ))}

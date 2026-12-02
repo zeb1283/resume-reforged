@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import type { z } from "zod";
 import type { ProvenanceFlag } from "@/lib/llm/provenance";
 import {
@@ -13,13 +13,16 @@ import {
   type FormEdit,
   type FormPath,
 } from "@/lib/schema/form-edit";
+import { DEFAULT_BULLET_PRIORITY } from "@/lib/schema/source";
 import { freshBulletId } from "@/lib/schema/source-intake";
+import type { SourceLintFlag } from "@/lib/schema/source-lint";
+import type { TopicDuplicateFlag } from "@/lib/schema/topic-dupes";
 import type { YamlIssue } from "@/lib/schema/yaml";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import { FLAG_MESSAGES } from "./diagnostics";
+import { FLAG_MESSAGES, topicDuplicateMessage } from "./diagnostics";
 
 // M17 structured form editor. The form is derived entirely from the Zod
 // schema (discovery.ts) and renders the *raw* parsed document — including
@@ -42,6 +45,10 @@ export interface DocumentFormProps {
   issues: YamlIssue[];
   /** Resume-only: provenance flags for the current text (M15 semantics). */
   provenance?: ProvenanceFlag[];
+  /** Resume-only: bullets repeating a topic within their entry (M35). */
+  topicDupes?: TopicDuplicateFlag[];
+  /** Source-only: lint warnings for the current text (M33). */
+  lint?: SourceLintFlag[];
   onEdit: (text: string) => void;
 }
 
@@ -50,6 +57,10 @@ interface Ctx {
   data: unknown;
   issues: YamlIssue[];
   flags: Map<string, ProvenanceFlag>;
+  topicDupes: TopicDuplicateFlag[];
+  lint: SourceLintFlag[];
+  /** Bullet topics in the document → how many bullets use each. */
+  topicUses: Map<string, number>;
   epoch: number;
   /** Bullet ids minted this session whose text hasn't been committed yet. */
   freshIds: React.RefObject<Set<string>>;
@@ -62,6 +73,8 @@ export function DocumentForm({
   data,
   issues,
   provenance,
+  topicDupes = [],
+  lint = [],
   onEdit,
 }: DocumentFormProps) {
   const [epoch, setEpoch] = useState(0);
@@ -86,11 +99,16 @@ export function DocumentForm({
     return map;
   }, [provenance]);
 
+  const topicUses = useMemo(() => countTopics(data), [data]);
+
   const ctx: Ctx = {
     root: schema,
     data,
     issues,
     flags,
+    topicDupes,
+    lint,
+    topicUses,
     epoch,
     freshIds: freshIdsRef,
     apply: (edit, structural = false) => {
@@ -438,9 +456,16 @@ function StringList({
 /* ------------------------------ bullet lists ----------------------------- */
 
 // Compact rows for provenance-bearing bullets: source bullets ({id, text,
-// skills}) and resume bullets ({text, sourceId}). Detected structurally so
+// skills, priority, topic}) and resume bullets ({text, sourceId}). Detected structurally so
 // the special case can't leak onto other lists.
-const BULLET_KEYS = new Set(["id", "text", "skills", "sourceId"]);
+const BULLET_KEYS = new Set([
+  "id",
+  "text",
+  "skills",
+  "priority",
+  "topic",
+  "sourceId",
+]);
 
 function isBulletShape(fields: SchemaKeyInfo[]): boolean {
   return (
@@ -468,6 +493,8 @@ function BulletList({
   const items = Array.isArray(value) ? value : [];
   const hasId = fields.some((field) => field.key === "id");
   const hasSkills = fields.some((field) => field.key === "skills");
+  const hasPriority = fields.some((field) => field.key === "priority");
+  const hasTopic = fields.some((field) => field.key === "topic");
 
   function handleAdd() {
     const entry = emptyEntry(ctx.root, path);
@@ -492,6 +519,8 @@ function BulletList({
           total={items.length}
           hasId={hasId}
           hasSkills={hasSkills}
+          hasPriority={hasPriority}
+          hasTopic={hasTopic}
           ctx={ctx}
         />
       ))}
@@ -510,6 +539,8 @@ function BulletRow({
   total,
   hasId,
   hasSkills,
+  hasPriority,
+  hasTopic,
   ctx,
 }: {
   listPath: FormPath;
@@ -517,6 +548,8 @@ function BulletRow({
   total: number;
   hasId: boolean;
   hasSkills: boolean;
+  hasPriority: boolean;
+  hasTopic: boolean;
   ctx: Ctx;
 }) {
   const path = [...listPath, index];
@@ -524,6 +557,9 @@ function BulletRow({
   const textIssue = issueAt(ctx.issues, [...path, "text"]);
   const idIssue = issueAt(ctx.issues, [...path, hasId ? "id" : "sourceId"]);
   const flag = ctx.flags.get(pathKey(path));
+  const topicDupe = ctx.topicDupes.find(
+    (dupe) => pathKey(dupe.path) === pathKey(path),
+  );
   const badgeKey = hasId ? "id" : "sourceId";
   const badge = typeof bullet?.[badgeKey] === "string" ? (bullet[badgeKey] as string) : null;
   const skills = Array.isArray(bullet?.skills) ? (bullet.skills as unknown[]) : [];
@@ -576,6 +612,14 @@ function BulletRow({
             ⚠ {FLAG_LABELS[flag.reason]}
           </span>
         ) : null}
+        {topicDupe ? (
+          <span
+            title={topicDuplicateMessage(topicDupe)}
+            className="text-forge-warn-text font-mono text-[10.5px]"
+          >
+            ⚠ same topic as {topicDupe.otherSourceId}
+          </span>
+        ) : null}
         {textIssue ? (
           <span className="text-destructive font-mono text-[10.5px]">
             text: {textIssue.message}
@@ -586,6 +630,10 @@ function BulletRow({
             {badgeKey}: {idIssue.message}
           </span>
         ) : null}
+        {hasPriority ? (
+          <PriorityField path={[...path, "priority"]} ctx={ctx} />
+        ) : null}
+        {hasTopic ? <TopicField path={[...path, "topic"]} ctx={ctx} /> : null}
         {hasSkills ? (
           <div className="flex flex-wrap items-center gap-1">
             <span className="text-forge-ghost font-mono text-[10.5px]">skills</span>
@@ -632,6 +680,79 @@ function BulletRow({
         ) : null}
       </div>
     </div>
+  );
+}
+
+function PriorityField({ path, ctx }: { path: FormPath; ctx: Ctx }) {
+  const value = getAt(ctx.data, path);
+  const issue = issueAt(ctx.issues, path);
+  return (
+    <label className="text-forge-ghost flex items-center gap-1 font-mono text-[10.5px]">
+      priority
+      <select
+        value={value == null ? "" : String(value)}
+        onChange={(event) =>
+          ctx.apply(
+            event.target.value === ""
+              ? { op: "unset", path }
+              : { op: "set", path, value: Number(event.target.value) },
+          )
+        }
+        aria-invalid={issue !== undefined}
+        title="1 = flagship, 2 = solid, 3 = filler"
+        className="border-input bg-forge-inset text-forge-heading focus-visible:border-ring h-6 rounded-md border px-1 font-mono text-[11px] outline-none"
+      >
+        <option value="">— ({DEFAULT_BULLET_PRIORITY})</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+      </select>
+      {issue ? <span className="text-destructive">{issue.message}</span> : null}
+    </label>
+  );
+}
+
+function TopicField({ path, ctx }: { path: FormPath; ctx: Ctx }) {
+  const listId = useId();
+  const value = getAt(ctx.data, path);
+  const issue = issueAt(ctx.issues, path);
+  const warning = ctx.lint.find((flag) => pathKey(flag.path) === pathKey(path));
+  // Offer topics other bullets use — this row's own half-typed value is in the
+  // document too, and suggesting it back would be noise.
+  const suggestions = [...ctx.topicUses]
+    .filter(([topic, uses]) => uses > (topic === value ? 1 : 0))
+    .map(([topic]) => topic);
+  return (
+    <label className="text-forge-ghost flex items-center gap-1 font-mono text-[10.5px]">
+      topic
+      <Input
+        key={`${ctx.epoch}:${pathKey(path)}`}
+        list={listId}
+        defaultValue={value == null ? "" : String(value)}
+        onChange={(event) =>
+          ctx.apply(
+            event.target.value === ""
+              ? { op: "unset", path }
+              : { op: "set", path, value: event.target.value },
+          )
+        }
+        aria-invalid={issue !== undefined}
+        placeholder="optional"
+        title="Bullets sharing a topic describe the same accomplishment"
+        className="h-6 w-36 px-1.5 text-[11px]"
+      />
+      <datalist id={listId}>
+        {suggestions.map((topic) => (
+          <option key={topic} value={topic} />
+        ))}
+      </datalist>
+      {issue ? <span className="text-destructive">{issue.message}</span> : null}
+      {warning ? (
+        <span title={warning.message} className="text-forge-warn-text">
+          ⚠ only used by this bullet
+        </span>
+      ) : null}
+    </label>
   );
 }
 
@@ -749,6 +870,25 @@ function collectIds(data: unknown, into = new Set<string>()): Set<string> {
     for (const [key, value] of Object.entries(data)) {
       if (key === "id" && typeof value === "string") into.add(value);
       else collectIds(value, into);
+    }
+  }
+  return into;
+}
+
+/** Use counts of every non-empty string `topic` (only source bullets have the key). */
+function countTopics(
+  data: unknown,
+  into = new Map<string, number>(),
+): Map<string, number> {
+  if (Array.isArray(data)) {
+    for (const item of data) countTopics(item, into);
+  } else if (data !== null && typeof data === "object") {
+    for (const [key, value] of Object.entries(data)) {
+      if (key === "topic" && typeof value === "string" && value !== "") {
+        into.set(value, (into.get(value) ?? 0) + 1);
+      } else {
+        countTopics(value, into);
+      }
     }
   }
   return into;

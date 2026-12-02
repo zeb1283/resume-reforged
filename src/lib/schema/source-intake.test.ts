@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import { parseSourceMaterial } from "./source";
 import {
   appendSourceBullets,
+  draftBulletSchema,
   freshBulletId,
   intakeTargetLabel,
   listIntakeContainers,
+  listSourceTopics,
   type IntakeTarget,
 } from "./source-intake";
 
@@ -44,6 +46,81 @@ describe("listIntakeContainers", () => {
       false, // projects are never "current"
       false, // extras are never "current"
     ]);
+  });
+});
+
+describe("draftBulletSchema", () => {
+  const base = { text: "x", skills: [] };
+
+  it.each([{}, { priority: 1 }, { priority: 3, topic: "k8s-migration" }])(
+    "accepts %j",
+    (fields) => {
+      expect(draftBulletSchema.safeParse({ ...base, ...fields }).success).toBe(
+        true,
+      );
+    },
+  );
+
+  it.each([{ priority: 4 }, { priority: "1" }, { topic: "Not A Slug" }, { topic: "" }])(
+    "rejects %j",
+    (fields) => {
+      expect(draftBulletSchema.safeParse({ ...base, ...fields }).success).toBe(
+        false,
+      );
+    },
+  );
+});
+
+describe("priority and topic on append", () => {
+  const withTopic = fixtureText.replace(
+    "- id: nw-k8s-migration\n",
+    "- id: nw-k8s-migration\n            topic: k8s-migration\n",
+  );
+
+  /** Append one bullet and return it re-parsed (neither field has a zod default). */
+  function append(fields: { priority?: 1 | 2 | 3; topic?: string }) {
+    const result = appendSourceBullets(withTopic, northwindTarget, [
+      { text: "Did a thing", skills: [], ...fields },
+    ]);
+    if (!result.ok) throw new Error(result.error);
+    const parsed = parseSourceMaterial(result.text);
+    if (!parsed.ok) throw new Error("appended source must parse");
+    return parsed.data.work[0].positions[0].bullets[3];
+  }
+
+  it("lists each topic once, glossed by its first bullet", () => {
+    const shared = withTopic.replace(
+      "- id: nw-cost-cuts\n",
+      "- id: nw-cost-cuts\n            topic: k8s-migration\n",
+    );
+    const parsed = parseSourceMaterial(shared);
+    if (!parsed.ok) throw new Error("must parse");
+    expect(listSourceTopics(parsed.data)).toEqual([
+      {
+        topic: "k8s-migration",
+        example: parsed.data.work[0].positions[0].bullets[0].text,
+      },
+    ]);
+    expect(listSourceTopics(fixture)).toEqual([]);
+  });
+
+  it.each([1, 3] as const)("writes priority %s and an existing topic", (priority) => {
+    expect(append({ priority, topic: "k8s-migration" })).toEqual({
+      id: "did-a-thing",
+      text: "Did a thing",
+      skills: [],
+      priority,
+      topic: "k8s-migration",
+    });
+  });
+
+  it("never writes the default priority", () => {
+    expect(append({ priority: 2 })).not.toHaveProperty("priority");
+    expect(append({})).not.toHaveProperty("priority");
+  });
+
+  it("silently drops a topic the document no longer has", () => {
+    expect(append({ topic: "gone" })).not.toHaveProperty("topic");
   });
 });
 

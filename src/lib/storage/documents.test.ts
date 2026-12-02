@@ -157,6 +157,39 @@ describe("restoreDocumentRevision", () => {
   });
 });
 
+describe("restoreDocumentRevision — source target", () => {
+  const SOURCE_V1 = "basics:\n  name: Jane Doe\n";
+  const SOURCE_V2 = "basics:\n  name: Jane Q. Doe\n";
+
+  it("restores an old source revision as a new revision", async () => {
+    await storage.saveSourceYaml(SOURCE_V1, "v1");
+    await tick();
+    await storage.saveSourceYaml(SOURCE_V2, "v2");
+    await tick();
+    const history = await storage.listRevisions("source", "source");
+    const v1 = history.find((r) => r.message === "v1")!;
+
+    const result = await restoreDocumentRevision(storage, { kind: "source" }, v1.id);
+    expect(result).toEqual({ ok: true, text: SOURCE_V1 });
+    await expect(storage.getSourceYaml()).resolves.toBe(SOURCE_V1);
+    const [latest] = await storage.listRevisions("source", "source");
+    expect(latest.message).toMatch(/^Restored revision from /);
+  });
+
+  it("treats a resume revision as not found", async () => {
+    const { base } = await makeApp();
+    await saveDocument(storage, base, V1);
+    const [baseRevision] = await storage.listRevisions("base", documentRef(base));
+
+    const result = await restoreDocumentRevision(
+      storage,
+      { kind: "source" },
+      baseRevision.id,
+    );
+    expect(result).toEqual({ ok: false, error: "Revision not found." });
+  });
+});
+
 describe("promoteResumeToBase", () => {
   it("copies the resume byte-for-byte to the group base with a revision", async () => {
     const { base, resume } = await makeApp();

@@ -38,7 +38,7 @@ export async function copyBaseToResumeAction(
     if (!result.ok) {
       return {
         ok: false,
-        error: "The group's base resume is invalid — fix it first.",
+        error: "The group's base resume is invalid — fix it in the base editor first.",
       };
     }
     revalidatePath(`/groups/${groupSlug}/${appSlug}`);

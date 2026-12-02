@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { PROVIDER_LIST } from "@/lib/llm/models";
+import { ModelOptions } from "@/components/model-options";
 import type { ProviderId } from "@/lib/schema/settings";
 import { copyBaseToResumeAction } from "./finalize-actions";
 
@@ -174,19 +174,7 @@ export function TailorPanel({
           disabled={streaming}
           className="border-input bg-forge-inset text-forge-heading focus-visible:border-ring h-9 flex-1 rounded-md border px-3 font-mono text-[12px] outline-none disabled:opacity-50"
         >
-          {PROVIDER_LIST.map((providerInfo) => (
-            <optgroup key={providerInfo.id} label={providerInfo.label}>
-              {providerInfo.models.map((modelOption) => (
-                <option
-                  key={modelOption.id}
-                  value={`${providerInfo.id}:${modelOption.id}`}
-                >
-                  {modelOption.label}
-                  {providerKeys[providerInfo.id] ? "" : " — no API key"}
-                </option>
-              ))}
-            </optgroup>
-          ))}
+          <ModelOptions providerKeys={providerKeys} />
         </select>
         <Button
           onClick={generate}

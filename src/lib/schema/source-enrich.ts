@@ -1,6 +1,10 @@
 import { isSeq } from "yaml";
-import { normalizeSkillToken } from "@/lib/llm/provenance";
-import { sourceMaterialSchema, type SourceMaterial } from "./source";
+import { normalizeSkillToken } from "./skill-token";
+import {
+  sourceBullets,
+  sourceMaterialSchema,
+  type SourceMaterial,
+} from "./source";
 import { parseYaml } from "./yaml";
 
 // M23 coverage → source: claim a missing JD keyword into the *saved* source
@@ -39,26 +43,11 @@ export function listSkillGroups(source: SourceMaterial): SkillGroupTarget[] {
 
 /** Every source bullet (work/projects/extras) with a container label. */
 export function listSourceBullets(source: SourceMaterial): SourceBulletRef[] {
-  const bullets: SourceBulletRef[] = [];
-  for (const entry of source.work) {
-    for (const position of entry.positions) {
-      const container = `${entry.org} — ${position.role}`;
-      for (const bullet of position.bullets) {
-        bullets.push({ id: bullet.id, text: bullet.text, container });
-      }
-    }
-  }
-  for (const project of source.projects) {
-    for (const bullet of project.bullets) {
-      bullets.push({ id: bullet.id, text: bullet.text, container: project.name });
-    }
-  }
-  for (const extra of source.extras) {
-    for (const bullet of extra.bullets) {
-      bullets.push({ id: bullet.id, text: bullet.text, container: extra.title });
-    }
-  }
-  return bullets;
+  return sourceBullets(source).map(({ bullet, label }) => ({
+    id: bullet.id,
+    text: bullet.text,
+    container: label,
+  }));
 }
 
 /**
@@ -113,54 +102,18 @@ export function appendBulletSkillTag(
   if (!parsed.ok) return { ok: false, error: SOURCE_INVALID };
   const source = parsed.data;
 
-  // Locate the bullet by id and record the document path to its `skills`.
-  let skillsPath: (string | number)[] | null = null;
-  let existingSkills: string[] = [];
-  const consider = (
-    id: string,
-    skills: string[],
-    path: (string | number)[],
-  ) => {
-    if (skillsPath === null && id === bulletId) {
-      skillsPath = path;
-      existingSkills = skills;
-    }
-  };
-  source.work.forEach((entry, w) => {
-    entry.positions.forEach((position, p) => {
-      position.bullets.forEach((bullet, b) => {
-        consider(bullet.id, bullet.skills, [
-          "work",
-          w,
-          "positions",
-          p,
-          "bullets",
-          b,
-          "skills",
-        ]);
-      });
-    });
-  });
-  source.projects.forEach((project, i) => {
-    project.bullets.forEach((bullet, b) => {
-      consider(bullet.id, bullet.skills, ["projects", i, "bullets", b, "skills"]);
-    });
-  });
-  source.extras.forEach((extra, i) => {
-    extra.bullets.forEach((bullet, b) => {
-      consider(bullet.id, bullet.skills, ["extras", i, "bullets", b, "skills"]);
-    });
-  });
-
-  if (skillsPath === null) {
+  // Locate the bullet by id (first match, document order).
+  const visit = sourceBullets(source).find((v) => v.bullet.id === bulletId);
+  if (!visit) {
     return {
       ok: false,
       error: `No bullet with id "${bulletId}" in the saved source material.`,
     };
   }
+  const skillsPath = [...visit.path, "skills"];
 
   const wanted = normalizeSkillToken(cleaned);
-  const present = existingSkills.some(
+  const present = visit.bullet.skills.some(
     (existing) => normalizeSkillToken(existing) === wanted,
   );
   if (present) return { ok: true, text, added: false };

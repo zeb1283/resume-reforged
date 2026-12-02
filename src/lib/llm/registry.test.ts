@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PROVIDER_IDS } from "@/lib/schema/settings";
 import {
   isKnownModel,
@@ -6,7 +6,9 @@ import {
   PROVIDERS,
   providerKeyFlags,
 } from "./models";
-import { getLanguageModel } from "./registry";
+import type { Settings } from "@/lib/schema/settings";
+import type { Storage } from "@/lib/storage";
+import { getLanguageModel, resolveLanguageModel } from "./registry";
 
 describe("model catalog", () => {
   it("covers every provider id", () => {
@@ -100,5 +102,60 @@ describe("getLanguageModel", () => {
         apiKey: "   ",
       }),
     ).toThrow(/openai/);
+  });
+});
+
+describe("resolveLanguageModel", () => {
+  function storageWith(apiKeys: Settings["apiKeys"]) {
+    const getSettings = vi.fn(async (): Promise<Settings> => ({ apiKeys }));
+    return { storage: { getSettings } as unknown as Storage, getSettings };
+  }
+
+  it("rejects an unknown provider without reading settings", async () => {
+    const { storage, getSettings } = storageWith({ anthropic: "sk-ant-1" });
+    await expect(
+      resolveLanguageModel(storage, "mistral", "claude-opus-5-5"),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'Unknown model "claude-opus-5-5" for provider mistral.',
+    });
+    expect(getSettings).not.toHaveBeenCalled();
+  });
+
+  it("rejects a model outside the provider's catalog", async () => {
+    const { storage, getSettings } = storageWith({ anthropic: "sk-ant-1" });
+    await expect(
+      resolveLanguageModel(storage, "anthropic", "gpt-6.2-astra"),
+    ).resolves.toEqual({
+      ok: false,
+      error: 'Unknown model "gpt-6.2-astra" for provider anthropic.',
+    });
+    expect(getSettings).not.toHaveBeenCalled();
+  });
+
+  it("reports a missing key with the Settings hint", async () => {
+    const { storage } = storageWith({});
+    const resolved = await resolveLanguageModel(
+      storage,
+      "anthropic",
+      "claude-opus-5-5",
+    );
+    expect(resolved).toEqual({
+      ok: false,
+      error: "No API key configured for anthropic. Add one in Settings.",
+    });
+  });
+
+  it("builds the model with the stored key", async () => {
+    const { storage } = storageWith({ anthropic: "sk-ant-1" });
+    const resolved = await resolveLanguageModel(
+      storage,
+      "anthropic",
+      "claude-opus-5-5",
+    );
+    expect(resolved.ok).toBe(true);
+    if (resolved.ok) {
+      expect(resolved.model).toMatchObject({ modelId: "claude-opus-5-5" });
+    }
   });
 });

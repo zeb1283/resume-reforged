@@ -4,7 +4,14 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseSourceMaterial } from "@/lib/schema/source";
 import { LocalStorage } from "./local";
-import { configPath, dbPath, jobPath, keywordsPath, sourcePath } from "./paths";
+import {
+  configPath,
+  dbPath,
+  finalDir,
+  jobPath,
+  keywordsPath,
+  sourcePath,
+} from "./paths";
 import { STARTER_SOURCE_YAML } from "./starter";
 
 let dir: string;
@@ -115,6 +122,30 @@ describe("settings round-trip", () => {
       provider: "google",
       model: "gemini-3.5-flash",
     });
+  });
+});
+
+describe("corrupt config.json (M30 B2)", () => {
+  it("returns defaults when config.json is missing", async () => {
+    const storage = await LocalStorage.open(dir);
+    await fs.rm(configPath(dir));
+    await expect(storage.getSettings()).resolves.toEqual({ apiKeys: {} });
+  });
+
+  it.each([
+    ["invalid JSON", "{ not json"],
+    ["a schema violation", JSON.stringify({ apiKeys: "nope" })],
+  ])("rejects %s and never overwrites the file", async (_label, garbage) => {
+    const storage = await LocalStorage.open(dir);
+    await fs.writeFile(configPath(dir), garbage);
+
+    await expect(storage.getSettings()).rejects.toThrow(
+      /config\.json is invalid .*your API keys are in that file/,
+    );
+    await expect(
+      storage.updateSettings({ apiKeys: { anthropic: "sk-ant-new" } }),
+    ).rejects.toThrow(/config\.json is invalid/);
+    await expect(fs.readFile(configPath(dir), "utf8")).resolves.toBe(garbage);
   });
 });
 
@@ -392,6 +423,13 @@ describe("saveJobDescription", () => {
     await expect(
       storage.saveJobDescription(group.slug, "nope", "jd"),
     ).rejects.toThrow(/Application not found/);
+  });
+
+  it("rejects a path-traversal slug before touching the filesystem", async () => {
+    const storage = await LocalStorage.open(dir);
+    await expect(storage.getJobDescription("..", "x")).rejects.toThrow(
+      /Invalid slug/,
+    );
   });
 });
 
@@ -1048,5 +1086,64 @@ describe("job keywords", () => {
     await expect(
       storage.saveJobKeywords(group.slug, "nope", sampleKeywords),
     ).rejects.toThrow(/Application not found/);
+  });
+});
+
+describe("atomic writes + missing job.md (M30 B3/B4)", () => {
+  async function tmpFiles(root: string): Promise<string[]> {
+    const entries = await fs.readdir(root, { recursive: true });
+    return entries.filter((name) => name.endsWith(".tmp"));
+  }
+
+  it("leaves no *.tmp behind after every save kind; config stays 0600", async () => {
+    const storage = await LocalStorage.open(dir);
+    await storage.updateSettings({ apiKeys: { anthropic: "sk-ant-1" } });
+    await storage.saveSourceYaml(STARTER_SOURCE_YAML);
+    const group = await storage.createGroup("Platform Engineer");
+    await storage.saveBaseYaml(group.slug, VALID_RESUME);
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    await storage.saveResumeYaml(group.slug, app.slug, VALID_RESUME);
+    await storage.saveJobDescription(group.slug, app.slug, "new jd");
+    await storage.saveJobKeywords(group.slug, app.slug, {
+      jobHash: "abc",
+      extractedAt: "2026-11-22T00:00:00.000Z",
+      provider: "anthropic",
+      model: "claude-opus-5-5",
+      hard: [],
+      soft: [],
+    });
+    await storage.saveFinalPdf(
+      group.slug,
+      app.slug,
+      "abcd1234-2026-11-22.pdf",
+      new Uint8Array([37, 80, 68, 70]),
+    );
+
+    expect(await tmpFiles(dir)).toEqual([]);
+    await expect(
+      fs.readdir(finalDir(dir, group.slug, app.slug)),
+    ).resolves.toEqual(["abcd1234-2026-11-22.pdf"]);
+    const stat = await fs.stat(configPath(dir));
+    expect(stat.mode & 0o777).toBe(0o600);
+  });
+
+  it("reads a missing job.md as an empty job description", async () => {
+    const storage = await LocalStorage.open(dir);
+    const group = await storage.createGroup("Platform Engineer");
+    const app = await storage.createApplication({
+      groupSlug: group.slug,
+      company: "Acme Corp",
+      title: "SRE",
+      jobDescription: "jd",
+    });
+    await fs.rm(jobPath(dir, group.slug, app.slug));
+    await expect(
+      storage.getJobDescription(group.slug, app.slug),
+    ).resolves.toBe("");
   });
 });

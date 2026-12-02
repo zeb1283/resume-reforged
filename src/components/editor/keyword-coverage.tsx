@@ -12,7 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { PROVIDER_LIST } from "@/lib/llm/models";
+import { DraftBulletFields } from "@/components/draft-bullet-fields";
+import { ModelOptions } from "@/components/model-options";
 import {
   hashText,
   matchKeywords,
@@ -33,6 +34,7 @@ import {
 import {
   intakeTargetLabel,
   listIntakeContainers,
+  listSourceTopics,
   type DraftBullet,
   type IntakeContainer,
 } from "@/lib/schema/source-intake";
@@ -222,19 +224,7 @@ export function KeywordCoveragePanel({
           disabled={pending}
           className="border-input bg-forge-inset text-forge-heading focus-visible:border-ring h-9 flex-1 rounded-md border px-3 font-mono text-[12px] outline-none disabled:opacity-50"
         >
-          {PROVIDER_LIST.map((providerInfo) => (
-            <optgroup key={providerInfo.id} label={providerInfo.label}>
-              {providerInfo.models.map((modelOption) => (
-                <option
-                  key={modelOption.id}
-                  value={`${providerInfo.id}:${modelOption.id}`}
-                >
-                  {modelOption.label}
-                  {providerKeys[providerInfo.id] ? "" : " — no key"}
-                </option>
-              ))}
-            </optgroup>
-          ))}
+          <ModelOptions providerKeys={providerKeys} />
         </select>
         <Button
           size="sm"
@@ -352,7 +342,7 @@ const claimSelectClass =
 type ClaimMode = "skill" | "bullet" | "describe";
 
 /** Compact draft row for the describe-it path (a slim intake-panel copy). */
-interface DraftRow {
+interface DraftRow extends Pick<DraftBullet, "priority" | "topic"> {
   include: boolean;
   text: string;
   skills: string;
@@ -389,6 +379,10 @@ function ClaimPanel({
   const skillGroups = useMemo(() => listSkillGroups(source), [source]);
   const bullets = useMemo(() => listSourceBullets(source), [source]);
   const containers = useMemo(() => listIntakeContainers(source), [source]);
+  const topics = useMemo(
+    () => listSourceTopics(source).map(({ topic }) => topic),
+    [source],
+  );
 
   const [mode, setMode] = useState<ClaimMode>(
     kind === "soft" ? "describe" : "skill",
@@ -485,6 +479,8 @@ function ClaimPanel({
           include: true,
           text: bullet.text,
           skills: bullet.skills.join(", "),
+          priority: bullet.priority,
+          topic: bullet.topic,
         })),
       );
     } catch (caught) {
@@ -511,6 +507,8 @@ function ClaimPanel({
             .split(",")
             .map((s) => s.trim())
             .filter((s) => s !== ""),
+          priority: row.priority,
+          topic: row.topic,
         })),
       );
       if (!result.ok) {
@@ -713,6 +711,13 @@ function ClaimPanel({
                         disabled={!row.include || busy}
                         placeholder="skills, comma-separated"
                         className="h-7 font-mono text-[12px]"
+                      />
+                      <DraftBulletFields
+                        priority={row.priority}
+                        topic={row.topic}
+                        topics={topics}
+                        disabled={!row.include || busy}
+                        onChange={(patch) => updateDraft(index, patch)}
                       />
                     </div>
                   </li>

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseResume, type Resume } from "@/lib/schema/resume";
+import { normalizeSkillToken } from "@/lib/schema/skill-token";
 import { parseSourceMaterial } from "@/lib/schema/source";
 import {
   checkProvenance,
@@ -8,7 +9,6 @@ import {
   collectSourceBulletIds,
   collectSourceBulletLocations,
   collectSourceSkillVocabulary,
-  normalizeSkillToken,
   rehomeMisplacedBullets,
 } from "./provenance";
 

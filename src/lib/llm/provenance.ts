@@ -1,10 +1,13 @@
 import type { Resume, ResumeBullet } from "@/lib/schema/resume";
-import type { SourceMaterial } from "@/lib/schema/source";
+import { normalizeSkillToken } from "@/lib/schema/skill-token";
+import {
+  sourceBullets,
+  type SourceBulletVisit,
+  type SourceMaterial,
+} from "@/lib/schema/source";
 
 // Education carries no bullets, so it is not a provenance-bearing section.
-export const BULLET_SECTIONS = ["work", "projects", "extras"] as const;
-
-export type BulletSection = (typeof BULLET_SECTIONS)[number];
+export type BulletSection = "work" | "projects" | "extras";
 
 export type ProvenanceReason =
   /** The bullet carries no `sourceId` at all. */
@@ -29,37 +32,12 @@ export interface ProvenanceFlag {
 }
 
 /** Where a source bullet lives — the container a resume bullet must sit in. */
-export type SourceBulletLocation =
-  | { section: "work"; org: string; role: string }
-  | { section: "projects"; name: string }
-  | { section: "extras"; title: string };
+export type SourceBulletLocation = SourceBulletVisit["container"];
 
 export function collectSourceBulletLocations(
   source: SourceMaterial,
 ): Map<string, SourceBulletLocation> {
-  const locations = new Map<string, SourceBulletLocation>();
-  for (const entry of source.work) {
-    for (const position of entry.positions) {
-      for (const bullet of position.bullets) {
-        locations.set(bullet.id, {
-          section: "work",
-          org: entry.org,
-          role: position.role,
-        });
-      }
-    }
-  }
-  for (const entry of source.projects) {
-    for (const bullet of entry.bullets) {
-      locations.set(bullet.id, { section: "projects", name: entry.name });
-    }
-  }
-  for (const entry of source.extras) {
-    for (const bullet of entry.bullets) {
-      locations.set(bullet.id, { section: "extras", title: entry.title });
-    }
-  }
-  return locations;
+  return new Map(sourceBullets(source).map((v) => [v.bullet.id, v.container]));
 }
 
 export function collectSourceBulletIds(source: SourceMaterial): Set<string> {
@@ -182,16 +160,6 @@ export function checkProvenance(
 }
 
 /**
- * Fold a skill keyword to a comparison token: lowercase, keep only
- * `[a-z0-9+#]`, drop everything else. So "Node.js"/"NodeJS"→"nodejs" and
- * "CI/CD"→"cicd" compare equal, while `+`/`#` are kept so C / C++ / C# stay
- * distinct.
- */
-export function normalizeSkillToken(raw: string): string {
-  return raw.toLowerCase().replace(/[^a-z0-9+#]/g, "");
-}
-
-/**
  * Every skill token the source vouches for: normalized keywords from
  * `source.skills[].keywords` unioned with every bullet's `skills[]` tags
  * (work positions, projects, extras). This is the vocabulary a resume's skill
@@ -208,22 +176,8 @@ export function collectSourceSkillVocabulary(
   for (const group of source.skills) {
     for (const keyword of group.keywords) add(keyword);
   }
-  for (const entry of source.work) {
-    for (const position of entry.positions) {
-      for (const bullet of position.bullets) {
-        for (const skill of bullet.skills) add(skill);
-      }
-    }
-  }
-  for (const entry of source.projects) {
-    for (const bullet of entry.bullets) {
-      for (const skill of bullet.skills) add(skill);
-    }
-  }
-  for (const entry of source.extras) {
-    for (const bullet of entry.bullets) {
-      for (const skill of bullet.skills) add(skill);
-    }
+  for (const { bullet } of sourceBullets(source)) {
+    for (const skill of bullet.skills) add(skill);
   }
   return vocabulary;
 }

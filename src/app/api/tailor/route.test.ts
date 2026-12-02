@@ -23,8 +23,6 @@ const storage = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/storage", () => ({ getStorage: () => Promise.resolve(storage) }));
 
-vi.mock("@/lib/llm/registry", () => ({ getLanguageModel: () => ({}) }));
-
 import { POST } from "./route";
 
 const sourceYaml = readFileSync(
@@ -109,5 +107,60 @@ describe("POST /api/tailor keyword pass-through", () => {
     storage.getJobKeywords.mockResolvedValue(null);
     await drain(await POST(request()));
     expect(streamTailoredResume.mock.calls[0][0].keywords).toBeUndefined();
+  });
+});
+
+describe("POST /api/tailor client disconnect", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    storage.getGroup.mockResolvedValue({
+      slug: "platform-engineer",
+      name: "Platform Engineer",
+    });
+    storage.getApplication.mockResolvedValue({ slug: "acme" });
+    storage.getSettings.mockResolvedValue({ apiKeys: { anthropic: "key" } });
+    storage.getJobDescription.mockResolvedValue(JOB);
+    storage.getSourceYaml.mockResolvedValue(sourceYaml);
+    storage.getBaseYaml.mockResolvedValue(null);
+    storage.getJobKeywords.mockResolvedValue(null);
+  });
+
+  it("still saves the resume when the client cancels mid-stream", async () => {
+    let releaseRest!: () => void;
+    const rest = new Promise<void>((resolve) => (releaseRest = resolve));
+    let resolveSaved!: () => void;
+    const saved = new Promise<void>((resolve) => (resolveSaved = resolve));
+    storage.saveResumeYaml.mockImplementation(async () => {
+      resolveSaved();
+      return { ok: true, revision: { id: "r1" } };
+    });
+    streamTailoredResume.mockReturnValue({
+      partials: (async function* () {
+        yield { basics: { name: "A" } };
+        await rest; // the client cancels while generation is still running
+        yield { basics: { name: "AB" } };
+        yield { basics: { name: "ABC" } };
+      })(),
+      result: Promise.resolve({
+        resume: {},
+        yaml: "yaml",
+        provenance: [],
+        skillFlags: [],
+      }),
+    });
+
+    const response = await POST(request());
+    const reader = response.body!.getReader();
+    await reader.read(); // first partial arrives
+    await reader.cancel();
+    releaseRest();
+
+    await saved;
+    expect(storage.saveResumeYaml).toHaveBeenCalledWith(
+      "platform-engineer",
+      "acme",
+      "yaml",
+      "Tailored with anthropic/claude-opus-5-5",
+    );
   });
 });

@@ -2,10 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { extractJobKeywords } from "@/lib/llm/keywords";
-import { isKnownModel } from "@/lib/llm/models";
-import { getLanguageModel } from "@/lib/llm/registry";
+import { resolveLanguageModel } from "@/lib/llm/registry";
 import { hashText } from "@/lib/schema/keywords";
-import { providerIdSchema, type ProviderId } from "@/lib/schema/settings";
+import type { ProviderId } from "@/lib/schema/settings";
 import { getStorage } from "@/lib/storage";
 
 export type ExtractKeywordsResult =
@@ -23,12 +22,10 @@ export async function extractJobKeywordsAction(
   provider: ProviderId,
   model: string,
 ): Promise<ExtractKeywordsResult> {
-  const providerParse = providerIdSchema.safeParse(provider);
-  if (!providerParse.success || !isKnownModel(provider, model)) {
-    return { ok: false, error: "Unknown model." };
-  }
-
   const storage = await getStorage();
+  const resolved = await resolveLanguageModel(storage, provider, model);
+  if (!resolved.ok) return { ok: false, error: resolved.error };
+
   const jobDescription = await storage.getJobDescription(groupSlug, appSlug);
   if (jobDescription.trim() === "") {
     return {
@@ -37,22 +34,10 @@ export async function extractJobKeywordsAction(
     };
   }
 
-  const settings = await storage.getSettings();
-  let languageModel;
-  try {
-    languageModel = getLanguageModel({
-      provider,
-      model,
-      apiKey: settings.apiKeys[provider] ?? "",
-    });
-  } catch (error) {
-    return { ok: false, error: error instanceof Error ? error.message : String(error) };
-  }
-
   let extracted;
   try {
     extracted = await extractJobKeywords({
-      model: languageModel,
+      model: resolved.model,
       jobDescription,
     });
   } catch (error) {

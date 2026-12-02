@@ -66,7 +66,13 @@ describe("keysAtPath", () => {
     const bulletKeys = byKey(
       keysAtPath(sourceMaterialSchema, ["work", 0, "positions", 0, "bullets", 0]),
     );
-    expect(Object.keys(bulletKeys)).toEqual(["id", "text", "skills"]);
+    expect(Object.keys(bulletKeys)).toEqual([
+      "id",
+      "text",
+      "skills",
+      "priority",
+      "topic",
+    ]);
     expect(bulletKeys.id.required).toBe(true);
   });
 

@@ -25,8 +25,9 @@ import {
   type Resume,
   type ResumeMeta,
 } from "@/lib/schema/resume";
+import { rankSourceBullets, type RankedBullet } from "@/lib/schema/bullet-rank";
 import type { JobKeywords } from "@/lib/schema/keywords";
-import type { SourceMaterial } from "@/lib/schema/source";
+import { sourceBullets, type SourceMaterial } from "@/lib/schema/source";
 import {
   checkProvenance,
   checkSkillProvenance,
@@ -41,8 +42,8 @@ import {
  * instructions after every generation.
  *
  * The line-length numbers here and in TRIM_SYSTEM_PROMPT are calibrated to
- * template.typ at density 1: a bullet line holds ~115-120 characters
- * (measured empirically, M13). Recalibrate if the template's font size,
+ * template.typ at density 1: a bullet line holds ~110-115 characters
+ * (measured empirically, M13; re-measured after the M28 type retune). Recalibrate if the template's font size,
  * margins, or bullet indent change.
  */
 export const TAILORING_SYSTEM_PROMPT = `You tailor resumes from a candidate's source material. The source material is the complete, exhaustive record of everything the candidate has done; a job description tells you what to emphasize.
@@ -61,21 +62,25 @@ Hard rules (a violation makes the output worthless):
 - \`summary\`: only when the source material has a \`summary\`, you may include a 2-3 line summary rewritten for this job using only facts from the source material. If the source material has no summary, omit the field entirely.
 
 Selection guidance:
-- Target one printed page: prefer 3-5 bullets for recent, relevant roles and fewer or none for older or less relevant ones. Omit entire entries when they don't help.
+- Target one printed page: prefer 3-4 bullets for recent, relevant roles and fewer or none for older or less relevant ones. Never include more than 4 bullets in a single position. Omit entire entries when they don't help.
+- Keep each project's \`description\` to one line: under 110 characters, shortening its wording if needed while keeping its facts exactly.
 - Recruiters scan a resume for roughly 6-10 seconds before deciding to read on: front-load relevance. Put each role's strongest, most job-relevant bullet first.
 - Prefer bullets that match the job description's requirements and vocabulary, and prefer bullets that already carry concrete numbers (metrics prove impact; remember you may never add or change one).
+- When a "Bullet ranking" section is present, it orders each entry's bullets from most to least valuable for this job (it weighs the candidate's own priority against job-keyword matches). Choose bullets in that order and lead with the top-ranked one; skip a higher-ranked bullet only when it doesn't fit the layout limits or the \`topic\` guidance below favors another. The ranking never decides which entries to include.
+- Source bullets that share a \`topic\` describe the same accomplishment. Include at most one bullet per topic within an entry (one position, project, or extra) — keep the higher-ranked one (or, without a ranking, the one that best fits the job). Different entries may cover the same topic, but when an earlier entry already covers it, prefer another bullet from the current entry, of the same or lower priority, that matches different parts of the job description; repeat the topic only when there is no such bullet.
 - Keep entries in the order given by the source material (it is reverse-chronological).
 - When a base resume is provided, treat it as the starting point: keep its overall shape and adjust selection and emphasis for this job description.
 
 Skills section:
 - Include 2-4 skill groups totaling roughly 8-15 keywords. A long, undifferentiated dump dilutes the strong keywords and reads as padding; select the ones this job asks for.
+- Reuse the source material's skill group names verbatim. Never merge two source groups into a combined name ("Backend and Leadership") and never invent a new group name; dropping whole groups or individual keywords you don't need is fine.
 - Order the groups, and the keywords within each group, by relevance to the job description - most relevant first.
 - Mirror the job description's phrasing for a keyword when the source material contains that phrasing; write the acronym together with the spelled-out form ("Amazon Web Services (AWS)") only when the source material contains both forms.
 - Never include a keyword that does not appear in the source material's skills or bullet tags.
 
-Bullet wording (the template fits about 115 characters per bullet line):
-- Aim for 15-25 words per bullet. A bullet must render as one or two lines, never three: stay under 110 characters for a one-line bullet, and never exceed 220 characters.
-- Avoid orphan lines: a bullet of roughly 120-160 characters wraps just one to three words onto the second line, which reads as sloppy and wastes a full line. Tighten it under 110 characters, or only go to two lines when the second line will be at least half full (roughly 170+ characters).
+Bullet wording (the template fits about 110 characters per bullet line):
+- Aim for 15-25 words per bullet. A bullet must render as one or two lines, never three: stay under 105 characters for a one-line bullet, and never exceed 210 characters.
+- Avoid orphan lines: a bullet of roughly 115-150 characters wraps just one to three words onto the second line, which reads as sloppy and wastes a full line. Tighten it under 105 characters, or only go to two lines when the second line will be at least half full (roughly 160+ characters).
 - Structure each bullet as action verb + what you did + outcome, keeping the source bullet's facts and numbers exactly.
 - Start every bullet with a strong action verb - past tense for past roles, present tense for a current role. Never open with "Responsible for", "Helped", "Worked on", or a first-person pronoun, and avoid starting adjacent bullets in the same position with the same verb.
 - Match the job description's terminology: where the job description spells out a term the source material abbreviates (or vice versa), use the job description's form; write both forms together ("Amazon Web Services (AWS)") only when the source material contains both.
@@ -123,7 +128,7 @@ const requiredEducationLists = {
   coursework: z.array(z.string()),
   activities: z.array(z.string()),
 };
-export const generationSchema = resumeSchema.omit({ meta: true }).extend({
+const generationSchema = resumeSchema.omit({ meta: true }).extend({
   basics: basicsSchema.extend({ links: z.array(linkSchema) }),
   education: z.array(resumeEducationSchema.extend(requiredEducationLists)),
   work: z.array(
@@ -197,19 +202,27 @@ export function toWireSchema(schema: z.ZodType): JSONSchema7 {
   ) as JSONSchema7;
 }
 
+/**
+ * Structured-output spec for a zod schema: the stripped wire schema goes to
+ * the provider, while the full zod schema validates what comes back.
+ */
+export function wireOutput<S extends z.ZodType>(schema: S) {
+  return Output.object({
+    schema: jsonSchema<z.output<S>>(toWireSchema(schema), {
+      validate: (value) => {
+        const result = schema.safeParse(value);
+        return result.success
+          ? { success: true, value: result.data }
+          : { success: false, error: result.error };
+      },
+    }),
+  });
+}
+
 // Exported for the regression tests.
 export const generationWireSchema = toWireSchema(generationSchema);
 
-const resumeOutput = Output.object({
-  schema: jsonSchema<GeneratedResume>(generationWireSchema, {
-    validate: (value) => {
-      const result = generationSchema.safeParse(value);
-      return result.success
-        ? { success: true, value: result.data }
-        : { success: false, error: result.error };
-    },
-  }),
-});
+const resumeOutput = wireOutput(generationSchema);
 
 export function buildTailoringPrompt({
   source,
@@ -232,6 +245,8 @@ export function buildTailoringPrompt({
   if (keywords !== undefined) {
     sections.push(buildTargetKeywordsSection(keywords));
   }
+  const ranking = buildBulletRankingSection(source, keywords);
+  if (ranking !== null) sections.push(ranking);
   return sections.join("\n\n");
 }
 
@@ -260,6 +275,58 @@ function buildTargetKeywordsSection(keywords: JobKeywords): string {
     lines.push("", `Soft keywords: ${soft.join(", ")}`);
   }
   return lines.join("\n");
+}
+
+/**
+ * The `## Bullet ranking` prompt section (M34): each entry's bullet ids, best
+ * first. Null when there is nothing to rank on (no explicit `priority` anywhere
+ * and no keywords), so unmarked sources keep their pre-M34 prompt, or when no
+ * entry has two bullets to order. `onlyIds` restricts it to those bullets.
+ */
+function buildBulletRankingSection(
+  source: SourceMaterial,
+  keywords: JobKeywords | undefined,
+  onlyIds?: Set<string>,
+): string | null {
+  const hasPriority = sourceBullets(source).some(
+    ({ bullet }) => bullet.priority !== undefined,
+  );
+  if (!hasPriority && keywords === undefined) return null;
+
+  const describe = ({ id, priority, topic, matched }: RankedBullet) => {
+    const notes = [`priority ${priority}`];
+    if (topic !== undefined) notes.push(`topic: ${topic}`);
+    if (matched.length > 0) notes.push(`matches: ${matched.join(", ")}`);
+    return `${id} (${notes.join("; ")})`;
+  };
+
+  const blocks: string[] = [];
+  for (const entry of rankSourceBullets(source, keywords)) {
+    const bullets = entry.bullets.filter(
+      (bullet) => onlyIds === undefined || onlyIds.has(bullet.id),
+    );
+    if (bullets.length < 2) continue;
+    blocks.push(
+      [
+        `${entry.label}:`,
+        ...bullets.map((bullet, index) => `${index + 1}. ${describe(bullet)}`),
+      ].join("\n"),
+    );
+  }
+  if (blocks.length === 0) return null;
+  return ["## Bullet ranking", "Best first within each entry:", ...blocks].join(
+    "\n\n",
+  );
+}
+
+/** Every `sourceId` the resume's bullets carry. */
+function resumeSourceIds(resume: Resume): Set<string> {
+  const bullets = [
+    ...resume.work.flatMap((entry) => entry.positions),
+    ...resume.projects,
+    ...resume.extras,
+  ].flatMap((container) => container.bullets);
+  return new Set(bullets.flatMap(({ sourceId }) => sourceId ?? []));
 }
 
 function assertJobDescription(input: TailorInput): void {
@@ -317,15 +384,17 @@ Hard rules (a violation makes the output worthless):
 - You may shorten a bullet's wording, but its facts must remain exactly the same.
 - Keep \`basics\`, \`education\`, and \`meta\` as in the input resume.
 
-How to trim to one page (the template fits about 115 characters per bullet line):
-- Reclaim whole lines first. A bullet of roughly 120-160 characters wraps only one to three words onto a second line; tightening it under 110 characters frees a full line at almost no cost. Do this to every such bullet before dropping anything.
-- Convert two-line bullets (over ~115 characters) to one line where the facts survive; a bullet should be 15-25 words and must never reach three lines (never exceed 220 characters).
+How to trim to one page (the template fits about 110 characters per bullet line):
+- Reclaim whole lines first. A bullet of roughly 115-150 characters wraps only one to three words onto a second line; tightening it under 105 characters frees a full line at almost no cost. Do this to every such bullet before dropping anything.
+- Convert two-line bullets (over ~110 characters) to one line where the facts survive; a bullet should be 15-25 words and must never reach three lines (never exceed 210 characters).
 - Cut filler when tightening: adverbs, empty intensifiers ("successfully", "various", "highly"), and redundant context go first; keep the action verb + what + outcome shape and every number exactly as-is.
-- Then drop the least valuable content: weaker bullets first (duty-listing bullets before metric-bearing ones), then older or less relevant positions or entries entirely.
+- Then drop the least valuable content: lowest-ranked bullets first when a Bullet ranking section is present; otherwise weaker bullets first (duty-listing before metric-bearing). After that, drop older or less relevant positions or entries entirely.
+- Never keep two bullets that share a source \`topic\` within one entry (one position, project, or extra); if the input has any, drop the lower-ranked one first. Different entries may share a topic, but when choosing what else to drop, prefer dropping a bullet that repeats a topic another entry covers over one that matches a different part of the job description.
 - Skills may be trimmed too: drop the least job-relevant keywords or whole groups (aim for 8-15 keywords total), but never rename or add any.
 - The \`summary\` may be tightened or dropped; never rewritten with new facts.
 - Prefer keeping bullets that match the job description's requirements and vocabulary, and bullets that carry concrete numbers.
-- Keep entries in their existing order. Aim for 2-4 bullets on recent, relevant roles and fewer on older ones.`;
+- Keep entries in their existing order. Aim for 2-4 bullets on recent, relevant roles and fewer on older ones; never keep more than 4 bullets in a single position.
+- Keep each project's \`description\` to one line: under 110 characters, shortening its wording if needed while keeping its facts exactly.`;
 
 export interface TrimInput {
   /** AI SDK model instance (from the registry, or a mock in tests). */
@@ -335,6 +404,8 @@ export interface TrimInput {
   source: SourceMaterial;
   /** The job description, to prioritize what to keep. Base resumes have none. */
   jobDescription?: string;
+  /** Extracted JD keywords for the bullet ranking; same freshness rule as TailorInput. */
+  keywords?: JobKeywords;
   /** Current page count (> 1), so the model knows how much to cut. */
   pageCount: number;
 }
@@ -343,6 +414,7 @@ export function buildTrimPrompt({
   resume,
   source,
   jobDescription,
+  keywords,
   pageCount,
 }: Omit<TrimInput, "model">): string {
   const sections = [
@@ -353,6 +425,12 @@ export function buildTrimPrompt({
   }
   sections.push(`## Current resume (YAML)\n\n${stringify(resume)}`);
   sections.push(`## Source material (YAML)\n\n${stringify(source)}`);
+  const ranking = buildBulletRankingSection(
+    source,
+    keywords,
+    resumeSourceIds(resume),
+  );
+  if (ranking !== null) sections.push(ranking);
   return sections.join("\n\n");
 }
 
